@@ -15,7 +15,7 @@ build setup, conventions per area).
 
 ## Decisions (ADRs)
 
-[adr/README.md](adr/README.md) is the index, and explains the step names (Phase 0–6, R, D, B, W, S, P) that
+[adr/README.md](adr/README.md) is the index, and explains the step names (Phase 0–6, R, D, B, W, S, P, C, E) that
 code comments use.
 
 | ADR | Decision |
@@ -34,6 +34,12 @@ code comments use.
 | [0012](adr/0012-web-extraction.md) | Web extraction and site extractors |
 | [0013](adr/0013-sync.md) | Sync between devices, no server |
 | [0014](adr/0014-pdf-pages-and-images.md) | PDF pages, scanned pages and page images |
+
+## Roadmaps in progress
+
+| Document | What it is |
+|---|---|
+| [editing/ROADMAP.md](editing/ROADMAP.md) | 1.2.0: a better note editor, `$…$` math, long formulas that scroll and open full screen, formulas no longer cut off (steps E0–E8) |
 
 ## Desktop
 
