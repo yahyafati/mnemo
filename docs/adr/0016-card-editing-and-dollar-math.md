@@ -171,3 +171,66 @@ Problem 4 is fixed on both platforms; the check on a real phone is the owner's (
   `card_math_cloze_light` that hold `\int_0^1` or a fraction are 2–5 px taller: those formulas reached below their
   line, into the next one or, on a text's last line, outside the text, which the study card clips. `long_display`, `pmatrix` and `long_inline` are unchanged. E0's samples test now
   pins the light theme (it followed the system's, so a Mac in dark mode recorded dark screenshots).
+
+## As built (E2)
+
+Problem 3 is fixed on both platforms; the check on a real phone is the owner's (`qa.md` §1.6).
+
+- **The card's side** (`SwipeExclusions.kt`, `:core:ui/card`). `SwipeExclusions` is a registry of the places where a
+  sideways drag belongs to the content. Content marks one with `Modifier.swipeExclusion(enabled, rects)`, a modifier
+  node that keeps its `LayoutCoordinates` (`rects` are rectangles inside it, in its own pixels, for the WebView). The
+  study card provides the registry through `LocalSwipeExclusions`, which is null everywhere else (the editor's preview,
+  the browser), and detects its swipe with `Modifier.horizontalSwipe(exclusions, …)`: `detectHorizontalDragGestures`'
+  behaviour, except that when the first finger goes down in a place it returns without consuming anything, so the
+  content keeps the whole drag. The places are looked up at that moment, in window coordinates and clipped to what is
+  visible (`boundsInWindow`); nothing is snapshot state, so scrolling the card recomposes nothing. A place registers
+  only while it has something to scroll (`enabled`), so a formula that fits doesn't keep the card from swiping.
+  `SwipeableCard` and `KatexSwipeTest` use the same detector, so the device test checks the code that ships. Every
+  gesture keeps its other route: the card's Again / Good accessibility actions are unchanged, and the formula viewer
+  (E3, next) is to be the way to read a long formula without dragging it.
+- **Desktop** (`MarkdownText`, `sidewaysScroll`): display math, a code block and a wide inline formula (below) register
+  while their `ScrollState.maxValue > 0`, fade the edge that has more (24 dp, a `DstIn` gradient on an offscreen
+  layer), and **scroll under a mouse drag**, the choice the roadmap left to this step. Compose's scrollables ignore a
+  mouse drag on the desktop, so without it a mouse drag on a formula would move nothing and, being consumed by no one,
+  flip the card when the button goes up. A click on a formula still flips the card; a touch drag and a touchpad or
+  Shift + wheel scroll were already the formula's (E0).
+- **Long inline formulas, desktop**: `InlineText` reads its column's width while measuring (`readColumnWidth`, a
+  `layout` modifier: `BoxWithConstraints` throws inside a quote, E1) and splits out a top-level inline formula whose
+  picture is wider, one frame after the first layout. It is drawn at the text's size on a scrolling line of its own,
+  so the sentence around it becomes two pieces. Inside emphasis, a link or a cloze it stays in the text and is cut at
+  the right edge, as before (E1's dropped strut keeps it from adding an empty line).
+- **Android** (`CardHtml`, `KatexMathRenderer`):
+  - From `report()`, the page sends `onScrollers` the rectangles of every `.katex-display`, `.katex.wide` and `pre`
+    whose `scrollWidth` is greater than its `clientWidth` (CSS pixels from the view's top left, only when they
+    change); the view registers them in its own pixels. With the card no longer consuming the drag, the WebView
+    keeps it and scrolls the formula.
+  - `markWide()` gives an inline `.katex` the class `wide` when one of its pieces that KaTeX can't break
+    (`.katex-base` since KaTeX 0.18, `.base` before) is wider than its block's content box: `display: block;
+    overflow-x: auto; white-space: nowrap`, with 4 px under it for ink below the box (as in E1). It runs after
+    rendering, on `fonts.ready`, on the window's `resize` and in `setRevealed` (the hidden half of a cloze has no
+    width), and not from the `ResizeObserver`, whose callback a new class would trigger again.
+  - The fade is a `mask-image` (and `-webkit-mask-image`, for WebView 91 on API 29) chosen by the classes
+    `more-left` / `more-right`, kept up to date from the `scroll` event (captured on the document) and `report()`.
+  - `SidewaysDragClaim`, the view's touch listener: once a drag that started in a rectangle is past the touch slop and
+    more sideways than down, the view calls `requestDisallowInterceptTouchEvent(true)`, so Compose's interop consumes
+    the rest of the drag for it and neither the face's `verticalScroll` nor the flip's `clickable` gets it. On the API
+    35 emulator the WebView asked by itself as well (`KatexSwipeTest` passed with the listener switched off), so it
+    is insurance against Chromium deciding later on a slower device, not the fix.
+  - `KatexSwipeTest` (API 35 emulator): a drag on the long display formula scrolled it 448 px and on the wide inline
+    one 159 px, the card moved 0 dp and didn't flip; a drag on the text moved the card 212 dp; a drag down that starts
+    on a formula scrolled the face 250 dp. The same on API 29 (WebView 91): 452 px and 163 px.
+- **Samples:** `long_inline` doesn't overflow on Android after all: KaTeX breaks it after its operators. The new
+  `wide_inline` (an `\underbrace` of eight terms, one piece wider than a phone) is the case that made the page scroll
+  sideways. `KatexHeightTest` now also fails on a page wider than its column (by more than 4 px: the answer's
+  `\underbrace` sample reaches 2 px past it, a box KaTeX positions, nothing cut) and checks a `.wide` formula's box as
+  it checks a display formula's.
+- **Tests:** `SwipeableCardTest` (`:feature:study` `androidHostTest`: a drag inside a registered place or rectangle
+  doesn't rate, one outside does, a place that stops scrolling swipes again); `SwipeOnFormulaTest` (the mouse case
+  runs now, and a click on a formula flips the card, a release after a drag doesn't, a mouse drag on a formula that
+  fits still swipes); `InlineMathLayoutTest` (a wide inline formula gets a scrolling line, one that fits stays in its
+  line, one inside emphasis keeps E1's behaviour, and neither hangs in a quote, whose intrinsic measurement asks
+  other widths: `readColumnWidth` ignores those); `KatexSwipeTest` and `KatexHeightTest` on the emulators.
+- **Screenshots** (desktop): `card_math_samples_long_display` fades at the right edge of each formula;
+  `card_math_samples_long_inline` puts each formula on a scrolling line of its own, faded at the right, with the
+  sentence's end (", and the text goes on…") on the line below it; `card_math_samples_wide_inline` is new. The other
+  baselines don't change.

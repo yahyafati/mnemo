@@ -41,7 +41,8 @@ import kotlin.math.roundToInt
  *   as tall as its box (height + depth);
  * - each display formula against its own box, which has `overflow-y: hidden`;
  * - against the ink: the view is given the reported height and drawn, and no dark pixel may touch its bottom edge;
- * - against the page itself: in a view of the reported height it must not scroll down.
+ * - against the page itself: in a view of the reported height it must not scroll down, nor sideways in its column
+ *   (since roadmap E2 an inline formula too wide for its line is a scrolling line of its own, `.katex.wide`).
  *
  * As found in E0 (ADR 0016, emulator Pixel Fold API 35): the first two passed with 0–4 px to spare; the ink check
  * failed on the answer's `\underbrace`, whose label is drawn below its TeX box, because the page left no room under
@@ -62,7 +63,10 @@ class KatexHeightTest {
     private class Measurement(
         val reported: Int,
         val formulaBottom: Double,
-        /** How far each display formula reaches outside its own (clipping) box, in CSS pixels; empty if none does. */
+        /**
+         * How far each display formula, or inline formula laid out as one (`.katex.wide`, since E2), reaches outside its
+         * own (clipping) box, in CSS pixels; empty if none does.
+         */
         val displayOverflow: List<Double>,
         /** Display formulas wider than the column (they scroll sideways). */
         val wideDisplays: Int,
@@ -93,6 +97,7 @@ class KatexHeightTest {
             buildList {
                 if (m.inkMargin == 0) add("${sample.id}: drawn at the reported height, the formula touches the bottom edge")
                 if (m.scrolls > 0.5) add("${sample.id}: the page scrolls ${m.scrolls} px down inside its view of ${m.reported} px")
+                if (m.scrollWidth > COLUMN_DP + SIDEWAYS_SLACK) add("${sample.id}: the page is ${m.scrollWidth} px wide, so it scrolls sideways in a column of $COLUMN_DP")
                 if (m.cut > 0.5) add("${sample.id}: the page reports ${m.reported} px but the formula ends at ${"%.1f".format(m.formulaBottom)} px")
                 m.displayOverflow.forEach { add("${sample.id}: a display formula reaches ${"%.1f".format(it)} px outside its box") }
             }.takeIf { it.isNotEmpty() }?.joinToString("\n")
@@ -212,6 +217,12 @@ class KatexHeightTest {
         /** A phone's card text column: a 412 dp screen less the screen's and the card's padding. */
         const val COLUMN_DP = 330
 
+        /**
+         * How much wider than the column the page may be. The answer's `\underbrace` sample reaches 2 px past it (a
+         * box KaTeX positions, not a formula cut off); what E2 fixed was a page wider by a whole formula.
+         */
+        const val SIDEWAYS_SLACK = 4
+
         // The two styles CardFace gives MathText: the prompt (studyPromptCompact, serif) and the answer (bodyLarge).
         val PROMPT = style(fontSizePx = 22f, lineHeightPx = 30f, serif = true)
         val ANSWER = style(fontSizePx = 18f, lineHeightPx = 28f, serif = false)
@@ -233,7 +244,7 @@ class KatexHeightTest {
                 if (r.height > 0) bottom = Math.max(bottom, r.bottom - top);
               });
               var overflow = [], wide = 0;
-              c.querySelectorAll('.katex-display').forEach(function (d) {
+              c.querySelectorAll('.katex-display, .katex.wide').forEach(function (d) {
                 var box = d.getBoundingClientRect();
                 if (d.scrollWidth > d.clientWidth) wide++;
                 d.querySelectorAll('.katex-strut').forEach(function (s) {

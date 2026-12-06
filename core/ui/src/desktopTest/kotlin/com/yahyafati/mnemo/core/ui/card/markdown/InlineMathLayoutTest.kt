@@ -92,10 +92,34 @@ class InlineMathLayoutTest {
 
     @Test
     fun aDeepFormulaWiderThanTheTextAddsNoEmptyLine() = runDesktopComposeUiTest(width = 400, height = 400) {
-        show("Before \\(d30w\\)")
+        // Inside emphasis a wide formula stays in the text (only a top-level one gets a line of its own, E2).
+        show("**Before \\(d30w\\)**")
 
         // "Before", then the formula on a line of its own; its strut, which would wrap onto a third line, is dropped.
         assertEquals(2, textLayout().lineCount)
+    }
+
+    /** Editing roadmap E2: an inline formula wider than the text is laid out like display math, and scrolls sideways. */
+    @Test
+    fun aFormulaWiderThanTheTextGetsAScrollingLineOfItsOwn() = runDesktopComposeUiTest(width = 400, height = 400) {
+        show("Before \\(d30w\\) after")
+
+        val scroller = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).fetchSemanticsNode()
+        assertTrue(scroller.config[SemanticsProperties.HorizontalScrollAxisRange].maxValue() > 0f)
+        assertTrue(scroller.size.width <= 300.dp.value * density.density + 0.5f, "the scroller is ${scroller.size.width} px wide")
+        val formula = formulaBounds("d30w")
+        assertTrue(formula.top >= textBounds().bottom, "the formula is below the text before it")
+        // The text around it is two pieces, a line each.
+        val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+        assertEquals(listOf("Before", "after"), texts.map { it.config[SemanticsProperties.Text].joinToString().trim() })
+    }
+
+    @Test
+    fun aFormulaThatFitsStaysInTheLine() = runDesktopComposeUiTest(width = 400, height = 400) {
+        show("Before \\(d30\\) after")
+
+        assertEquals(0, onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).fetchSemanticsNodes().size)
+        assertEquals(1, textLayout().lineCount)
     }
 
     /** A quote measures its content's intrinsic height (the bar beside it), which some layouts can't answer. */
@@ -104,6 +128,15 @@ class InlineMathLayoutTest {
         show("Intro \\(d30\\)\n\n> quoted \\(d30\\) text")
 
         assertEquals(2, onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("d30"))).fetchSemanticsNodes().size)
+    }
+
+    /** The quote asks for intrinsic sizes with other widths than its real one; only the real one splits a formula out. */
+    @Test
+    fun aWideFormulaInAQuoteIsLaidOut() = runDesktopComposeUiTest(width = 400, height = 400) {
+        show("> quoted \\(d30w\\) text")
+
+        assertEquals(1, onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("d30w"))).fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).fetchSemanticsNodes().size)
     }
 
     private fun ComposeUiTest.show(initial: String): MutableState<String> {

@@ -3,10 +3,10 @@ package com.yahyafati.mnemo.feature.study.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -15,11 +15,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.yahyafati.mnemo.core.ui.card.LocalSwipeExclusions
+import com.yahyafati.mnemo.core.ui.card.SwipeExclusions
+import com.yahyafati.mnemo.core.ui.card.horizontalSwipe
 import com.yahyafati.mnemo.feature.study.resources.Res
 import com.yahyafati.mnemo.feature.study.resources.feature_study_swipe_again
 import com.yahyafati.mnemo.feature.study.resources.feature_study_swipe_good
@@ -33,6 +35,9 @@ import org.jetbrains.compose.resources.stringResource
  * The offset lives in an [Animatable] read only inside `graphicsLayer`, so dragging redraws the
  * card without recomposing it. [content] gets the same offset as a fraction of the width (-1…1)
  * for swipe hints. Key this composable by card so each card starts centered.
+ *
+ * A drag that starts on content that scrolls sideways itself (a formula or code block wider than the card, which
+ * registers with [LocalSwipeExclusions]) is left to that content: it scrolls, and the card stays (editing roadmap E2).
  *
  * Swiping isn't available to screen readers, so the same two answers are offered as custom
  * accessibility actions.
@@ -52,6 +57,7 @@ internal fun SwipeableCard(
     val right by rememberUpdatedState(onSwipeRight)
     val againLabel = stringResource(Res.string.feature_study_swipe_again)
     val goodLabel = stringResource(Res.string.feature_study_swipe_good)
+    val exclusions = remember { SwipeExclusions() }
 
     Box(
         modifier = modifier
@@ -68,33 +74,33 @@ internal fun SwipeableCard(
                 translationX = offset.value
                 rotationZ = offset.value / width * MAX_ROTATION
             }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            val threshold = width * SWIPE_THRESHOLD
-                            when {
-                                offset.value > threshold -> {
-                                    offset.animateTo(width * 1.5f, tween(FLY_OFF_MS))
-                                    right()
-                                }
-                                offset.value < -threshold -> {
-                                    offset.animateTo(-width * 1.5f, tween(FLY_OFF_MS))
-                                    left()
-                                }
-                                else -> offset.animateTo(0f, spring())
+            .horizontalSwipe(
+                exclusions = exclusions,
+                enabled = enabled,
+                onDragEnd = {
+                    scope.launch {
+                        val threshold = width * SWIPE_THRESHOLD
+                        when {
+                            offset.value > threshold -> {
+                                offset.animateTo(width * 1.5f, tween(FLY_OFF_MS))
+                                right()
                             }
+                            offset.value < -threshold -> {
+                                offset.animateTo(-width * 1.5f, tween(FLY_OFF_MS))
+                                left()
+                            }
+                            else -> offset.animateTo(0f, spring())
                         }
-                    },
-                    onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
-                ) { change, dragAmount ->
-                    change.consume()
-                    scope.launch { offset.snapTo(offset.value + dragAmount) }
-                }
+                    }
+                },
+                onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
+            ) { dragAmount ->
+                scope.launch { offset.snapTo(offset.value + dragAmount) }
             },
     ) {
-        content { (offset.value / width).coerceIn(-1f, 1f) }
+        CompositionLocalProvider(LocalSwipeExclusions provides exclusions) {
+            content { (offset.value / width).coerceIn(-1f, 1f) }
+        }
     }
 }
 

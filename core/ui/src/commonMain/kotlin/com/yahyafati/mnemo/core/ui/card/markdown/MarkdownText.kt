@@ -1,7 +1,12 @@
 package com.yahyafati.mnemo.core.ui.card.markdown
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,11 +32,31 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
@@ -58,6 +83,7 @@ import com.yahyafati.mnemo.core.model.markdown.Markdown
 import com.yahyafati.mnemo.core.model.markdown.Markdown.Block
 import com.yahyafati.mnemo.core.model.markdown.Markdown.Inline
 import com.yahyafati.mnemo.core.ui.card.MediaImage
+import com.yahyafati.mnemo.core.ui.card.swipeExclusion
 import com.yahyafati.mnemo.core.ui.card.audio.LocalCardAudio
 import com.yahyafati.mnemo.core.ui.resources.Res
 import com.yahyafati.mnemo.core.ui.resources.core_ui_play_sound
@@ -119,7 +145,7 @@ private fun MarkdownBlock(block: Block, style: TextStyle, color: Color, spans: M
                 color = MaterialTheme.colorScheme.onSurface,
                 softWrap = false,
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .sidewaysScroll(rememberScrollState())
                     .padding(12.dp),
             )
         }
@@ -157,7 +183,9 @@ private fun MarkdownBlock(block: Block, style: TextStyle, color: Color, spans: M
 /**
  * Inline content. Top-level images (and display math, when a [math] painter draws it) can't sit
  * inside a line of text, so they split the run into text pieces and full-width pieces, in order
- * (Anki-imported cards usually put images on their own line).
+ * (Anki-imported cards usually put images on their own line). So does an inline formula wider than the text's
+ * column: it gets a scrolling line of its own, like display math (editing roadmap E2, ADR 0016). The column's width
+ * is read while measuring, so such a formula is split out one frame after the first layout.
  */
 @Composable
 private fun InlineText(
@@ -177,20 +205,56 @@ private fun InlineText(
     val inlineMath = remember(math, color, style, density, measurer) {
         math?.let { MathContext(it, color, with(density) { style.fontSize.toPx() }, density, PlaceholderLine.measure(measurer, style)) }
     }
-    val pieces = remember(content, inlineMath) { splitAtBlocks(content, splitDisplayMath = inlineMath != null) }
+    val column = remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val columnWidth = column.intValue
+    val pieces = remember(content, inlineMath, columnWidth) { splitAtBlocks(content, inlineMath, columnWidth) }
+    // Only text with a top-level inline formula needs the width (reading it recomposes once after the first layout).
+    val needsWidth = inlineMath != null && content.any { it is Inline.Math && !it.display }
+    val measured = if (needsWidth) Modifier.readColumnWidth(column) else Modifier
     if (pieces.size == 1 && pieces[0] is TextRun) {
-        TextPiece(content, spans, cloze, sounds, inlineMath, style, color)
+        TextPiece(content, spans, cloze, sounds, inlineMath, style, color, modifier = measured)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(measured, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         pieces.forEach { piece ->
             when (piece) {
                 is Inline.Image -> MediaImage(src = piece.src, alt = piece.alt)
-                is Inline.Math -> DisplayMath(piece.tex, inlineMath!!, style, color, spans)
+                is Inline.Math -> DisplayMath(piece.tex, piece.display, inlineMath!!, style, color, spans)
                 is TextRun -> TextPiece(piece.inlines, spans, cloze, sounds, inlineMath, style, color, skipBlank = true)
             }
         }
     }
+}
+
+/**
+ * Keeps the widest the content may be in [width], for [InlineText] to tell which formulas don't fit. Only a real
+ * measurement counts: a quote asks its content's intrinsic height (for the bar beside it) with another width, and
+ * writing that one too would recompose the text forever.
+ */
+private fun Modifier.readColumnWidth(width: MutableIntState) = this then ColumnWidthElement(width)
+
+private data class ColumnWidthElement(val width: MutableIntState) : ModifierNodeElement<ColumnWidthNode>() {
+    override fun create() = ColumnWidthNode(width)
+
+    override fun update(node: ColumnWidthNode) {
+        node.width = width
+    }
+}
+
+private class ColumnWidthNode(var width: MutableIntState) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        if (constraints.hasBoundedWidth && width.intValue != constraints.maxWidth) width.intValue = constraints.maxWidth
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = measurable.minIntrinsicWidth(height)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = measurable.maxIntrinsicWidth(height)
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.minIntrinsicHeight(width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(width)
 }
 
 @Composable
@@ -203,6 +267,7 @@ private fun TextPiece(
     style: TextStyle,
     color: Color,
     skipBlank: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     // Formulas whose strut a line break put on another line (MathInlines.appendStrut): they go without one. The width
     // they were found at is kept outside the state, so a new width can bring the struts back without recomposing.
@@ -219,6 +284,7 @@ private fun TextPiece(
         text = text,
         style = style,
         color = color,
+        modifier = modifier,
         inlineContent = inlineContent,
         onTextLayout = onLayout@{ layout ->
             if (math == null) return@onLayout
@@ -245,16 +311,76 @@ private fun TextPiece(
 
 private const val NOT_LAID_OUT = -1
 
-/** A formula on a line of its own, centered, scrolling sideways if it is wider than the card. */
+/**
+ * `horizontalScroll` for a formula or code block that may be wider than the card (editing roadmap E2, ADR 0016). When
+ * it has more to show, it tells the card that a sideways drag on it is its own ([swipeExclusion]), fades the edge that
+ * has more, and scrolls under a mouse drag too: Compose's scrollables ignore a mouse drag on the desktop, which would
+ * otherwise do nothing here and then flip the card when the button goes up.
+ */
 @Composable
-private fun DisplayMath(tex: String, math: MathContext, style: TextStyle, color: Color, spans: MarkdownSpans) {
-    val image = remember(tex, math) { math.painter.paint(tex, display = true, sizePx = math.fontSizePx, color = math.color) }
+private fun Modifier.sidewaysScroll(state: ScrollState): Modifier {
+    val scrolls = state.maxValue > 0
+    val edge = with(LocalDensity.current) { FADE_EDGE.toPx() }
+    return this
+        .swipeExclusion(enabled = scrolls)
+        .then(if (scrolls) Modifier.fadeEdges(state, edge).scrollByMouseDrag(state) else Modifier)
+        .horizontalScroll(state)
+}
+
+/** Fades whichever side of a sideways scroller has more to show, over [edge] pixels. */
+private fun Modifier.fadeEdges(state: ScrollState, edge: Float) = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val width = edge.coerceAtMost(size.width / 4)
+        if (state.value > 0) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = width),
+                size = Size(width, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (state.value < state.maxValue) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - width, endX = size.width),
+                topLeft = Offset(size.width - width, 0f),
+                size = Size(width, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
+/** Scrolls [state] by a mouse drag, consuming it, so the card under it neither swipes nor takes it as a click. */
+private fun Modifier.scrollByMouseDrag(state: ScrollState) = pointerInput(state) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (down.type != PointerType.Mouse) return@awaitEachGesture
+        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+            change.consume()
+            state.dispatchRawDelta(-over)
+        } ?: return@awaitEachGesture
+        horizontalDrag(drag.id) { change ->
+            state.dispatchRawDelta(-change.positionChange().x)
+            change.consume()
+        }
+    }
+}
+
+private val FADE_EDGE = 24.dp
+
+/**
+ * A formula on a line of its own, centered, scrolling sideways if it is wider than the card: display math, or an
+ * inline formula ([display] false, drawn at the text's size) too wide for its line.
+ */
+@Composable
+private fun DisplayMath(tex: String, display: Boolean, math: MathContext, style: TextStyle, color: Color, spans: MarkdownSpans) {
+    val image = remember(tex, display, math) { math.painter.paint(tex, display = display, sizePx = math.fontSizePx, color = math.color) }
     if (image == null) {
         Text(text = tex, style = style.copy(fontSize = style.fontSize * 0.85f), color = color, modifier = Modifier.background(spans.code.background))
         return
     }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().sidewaysScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
         Image(
             bitmap = image.bitmap,
             contentDescription = tex,
@@ -371,8 +497,14 @@ internal class MathInlines(private val context: MathContext, private val unglued
 
 private data class TextRun(val inlines: List<Inline>)
 
-private fun splitAtBlocks(content: List<Inline>, splitDisplayMath: Boolean): List<Any> {
-    fun Inline.isBlock() = this is Inline.Image || (splitDisplayMath && this is Inline.Math && display)
+/**
+ * Splits [content] at its images and, when [math] draws formulas, at display math and at inline formulas wider than
+ * [columnWidth] pixels (a top-level one: inside emphasis, a link or a cloze it stays in the text).
+ */
+private fun splitAtBlocks(content: List<Inline>, math: MathContext?, columnWidth: Int): List<Any> {
+    fun Inline.isWide() = math != null && this is Inline.Math &&
+        (math.painter.paint(tex, display = false, sizePx = math.fontSizePx, color = math.color)?.widthPx ?: 0) > columnWidth
+    fun Inline.isBlock() = this is Inline.Image || (math != null && this is Inline.Math && (display || isWide()))
     if (content.none { it.isBlock() }) return listOf(TextRun(content))
     val out = mutableListOf<Any>()
     var run = mutableListOf<Inline>()

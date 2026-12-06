@@ -33,10 +33,18 @@ data class CardHtmlStyle(
  * little below a formula's box (an `\underbrace` label), and `overflow-y: clip` keeps KaTeX's invisible positioning
  * boxes from making the page taller than its view, where it would scroll by a few pixels. `KatexHeightTest`
  * (`app/src/androidTest`) checks all three on a device.
+ *
+ * What scrolls sideways (editing roadmap E2, ADR 0016): a display formula, a code block, and an inline formula with a
+ * piece KaTeX can't break that is wider than its line, which `markWide` makes a scrolling line of its own (`.wide`).
+ * The page sends their rectangles (CSS pixels from the view's top left, which are dp) to `onScrollers` whenever they
+ * change, so the card doesn't take a sideways drag that starts on one, and fades the side of each that has more.
  */
 object CardHtml {
     const val ORIGIN = "https://appassets.androidplatform.net"
     const val BRIDGE = "MnemoCard"
+
+    /** How wide the fade is at the edge of a formula that has more to show, in CSS pixels. */
+    private const val FADE_PX = 24
 
     /**
      * Where the design system's fonts are, among the app's assets: Compose Multiplatform packages
@@ -85,6 +93,14 @@ object CardHtml {
             .cloze { color: ${style.clozeHidden}; background: ${style.clozeHiddenBackground}; font-weight: 600; }
             .cloze.revealed { color: ${style.clozeRevealed}; background: ${style.clozeRevealedBackground}; }
             .katex-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
+            .katex.wide { display: block; margin: 4px 0; padding-bottom: 4px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+            .more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - ${FADE_PX}px), transparent);
+                          mask-image: linear-gradient(to right, #000 calc(100% - ${FADE_PX}px), transparent); }
+            .more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - ${FADE_PX}px), transparent);
+                         mask-image: linear-gradient(to left, #000 calc(100% - ${FADE_PX}px), transparent); }
+            .more-left.more-right {
+              -webkit-mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), transparent);
+              mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), transparent); }
             body.revealed .when-hidden, body:not(.revealed) .when-revealed { display: none; }
             </style>
             </head>
@@ -93,17 +109,55 @@ object CardHtml {
             <script src="$ORIGIN/assets/katex/katex.min.js"></script>
             <script src="$ORIGIN/assets/katex/auto-render.min.js"></script>
             <script>
-            function report() { $BRIDGE.onHeight(Math.ceil(document.getElementById('content').getBoundingClientRect().height)); }
-            function setRevealed(r) { document.body.classList.toggle('revealed', r); report(); }
+            var content = document.getElementById('content');
+            var sentScrollers = '';
+            function report() {
+              $BRIDGE.onHeight(Math.ceil(content.getBoundingClientRect().height));
+              var rects = [];
+              content.querySelectorAll('.katex-display, .katex.wide, pre').forEach(function (el) {
+                fade(el);
+                var r = el.getBoundingClientRect();
+                if (el.scrollWidth > el.clientWidth + 1 && r.width > 0 && r.height > 0) rects.push([r.left, r.top, r.right, r.bottom]);
+              });
+              var json = JSON.stringify(rects);
+              if (json !== sentScrollers && $BRIDGE.onScrollers) { sentScrollers = json; $BRIDGE.onScrollers(json); }
+            }
+            function fade(el) {
+              var more = el.scrollWidth - el.clientWidth;
+              el.classList.toggle('more-left', more > 1 && el.scrollLeft > 1);
+              el.classList.toggle('more-right', more > 1 && el.scrollLeft < more - 1);
+            }
+            function blockOf(el) {
+              var b = el.parentElement;
+              while (b && b !== content && getComputedStyle(b).display.indexOf('inline') === 0) b = b.parentElement;
+              return b;
+            }
+            function markWide() {
+              content.querySelectorAll('.katex').forEach(function (k) {
+                if (k.closest('.katex-display')) return;
+                var block = blockOf(k);
+                if (!block) return;
+                var cs = getComputedStyle(block);
+                var room = block.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+                if (room <= 0) return;
+                var widest = 0;
+                k.querySelectorAll('.katex-html > .katex-base, .katex-html > .base').forEach(function (b) { widest = Math.max(widest, b.getBoundingClientRect().width); });
+                k.classList.toggle('wide', widest > room + 0.5);
+              });
+            }
+            function relayout() { markWide(); report(); }
+            function setRevealed(r) { document.body.classList.toggle('revealed', r); relayout(); }
             try {
-              renderMathInElement(document.getElementById('content'), {
+              renderMathInElement(content, {
                 delimiters: [{left: '\\[', right: '\\]', display: true}, {left: '\\(', right: '\\)', display: false}],
                 throwOnError: false
               });
             } catch (e) {}
-            new ResizeObserver(report).observe(document.getElementById('content'));
-            document.fonts.ready.then(report);
-            report();
+            document.addEventListener('scroll', function (e) { if (e.target.classList) fade(e.target); }, true);
+            new ResizeObserver(report).observe(content);
+            window.addEventListener('resize', relayout);
+            document.fonts.ready.then(relayout);
+            relayout();
             </script>
             </body></html>
         """.trimIndent()

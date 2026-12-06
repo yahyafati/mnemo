@@ -28,7 +28,8 @@ import org.junit.runners.Parameterized
  * Each of [MathSamples] on a phone-width card, the prompt above and the answer below, framed the way the study
  * screen frames a card (`FlashCard`: a surface whose content scrolls, which clips what is drawn outside it). First
  * recorded before the fixes of editing roadmap E1–E2 (E0), so the history of each screenshot shows what changed. Since
- * E1 no formula's bottom is cut or drawn over the next line; `long_inline` is still cut at the right edge (E2).
+ * E1 no formula's bottom is cut or drawn over the next line; since E2 a formula wider than the card (`long_display`,
+ * `long_inline`, `wide_inline`) is on a line of its own that scrolls sideways, faded at the edge that has more.
  *
  * Record:  ./gradlew :core:ui:recordRoborazziDesktop --tests "*DesktopMathSamplesScreenshotTest*"
  */
