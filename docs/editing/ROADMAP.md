@@ -152,9 +152,9 @@ baselines change only where something was cut before.
   Shift + wheel scroll it as today, and so does a touch drag (E0). What swipes today is a **mouse** drag: Compose's
   scrollables ignore mouse drags on the desktop, so the card's detector takes it. Un-ignore `SwipeOnFormulaTest`'s
   mouse case; whether a mouse drag should also scroll the formula is a choice for this step.
-- **Android:** E0 confirmed that the WebView never wins (`KatexSwipeTest`: the card moved 212 dp, the formula
-  0.8 px): Compose's interop gives the view a move only after the card's detector could claim it, so the fix has to
-  be on the card's side. The page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
+- **Android:** E0 confirmed that the card wins (`KatexSwipeTest`: the card moved 212 dp, the formula 0.8 px). Compose's
+  interop (`PointerInteropFilter`) lets the card's detector claim a move before the view can keep it, so the fix
+  most likely has to be on the card's side (ADR 0016). The page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
   is greater than its `clientWidth`, and sends their rectangles through the bridge whenever the layout changes
   (same `ResizeObserver`). `KatexMathRenderer` turns them into window rectangles and registers them. The WebView
   then gets the drag and scrolls the formula itself.

@@ -82,9 +82,10 @@ must change both, and `AnkiHtml.escapeInline` (which escapes a `$` only next to 
   (`PointerInteropFilter`): a move is given to the view in the Initial pass *without being consumed*, the parent's
   `detectHorizontalDragGestures` consumes it in the Main pass once past the touch slop, and in the Final pass the
   filter sees it consumed and sends the WebView `ACTION_CANCEL`, unless the view had already called
-  `requestDisallowInterceptTouchEvent(true)`. Chromium decides to scroll asynchronously, after the renderer has seen
-  the touches, so the card always wins. E2's plan (the card doesn't start a swipe for a drag that begins in a
-  registered rectangle) is the right fix; nothing the page does can win the race.
+  `requestDisallowInterceptTouchEvent(true)`. The test shows the outcome; the mechanism is read from the interop's
+  source. Why the WebView never asks in time is an inference: Chromium likely decides to scroll asynchronously,
+  after the renderer has seen the touches. So E2's plan (the card doesn't start a swipe for a drag that begins in a
+  registered rectangle) is the likely fix, rather than anything the page itself does.
 - **Desktop, partly** (`SwipeOnFormulaTest`, `:feature:study` `desktopTest`): a **touch** drag and a **touchpad**
   (horizontal wheel) scroll on a wide `DisplayMath` scroll the formula and leave the card, because the innermost
   scrollable gets the drag first. A **mouse** drag rates the card: Compose's scrollables ignore mouse drags on the
