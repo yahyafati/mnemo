@@ -155,11 +155,17 @@ Problem 4 is fixed on both platforms; the check on a real phone is the owner's (
   trims the line height's leading under a text's last line, so that is the letters' descent there). Tried first:
   one taller placeholder per formula (`TextTop` when the formula is no taller than the letters, `TextCenter`
   otherwise); `TextCenter` grows the line above as much as below, which left a gap above a deep `\underbrace`.
-  A formula wider than the column (`BoxWithConstraints`) gets no strut: it takes a line of its own, and the strut
-  would wrap onto another, empty one; it stays cut at the right edge until E2.
+  A formula wider than the column takes a line of its own, and its strut wraps onto another, empty one: after layout
+  (`onTextLayout`) the text looks for a strut whose placeholder starts below its formula's (`placeholderRects`; text
+  offsets can't be compared, since the text stands a formula in with its whole source and the layout with one
+  character) and is built again without that strut, one frame later; a new width brings the struts back. Such a
+  formula stays cut at the right edge until E2. Asking `BoxWithConstraints` for the column's width instead was tried
+  and dropped: a quote measures its content's intrinsic height (`IntrinsicSize.Min`, for the bar beside it), which a
+  `SubcomposeLayout` can't answer, so a quote in a card with math threw.
   `InlineMathLayoutTest` (`:core:ui` `desktopTest`, a fake painter) pins it: a deep formula on the last line is inside
-  the text, one in a paragraph ends above the next line, its baseline is the text's, and a shallow one leaves the line
-  as it was; the first two fail on E0's code.
+  the text, one in a paragraph (with a long source) ends above the next line, its baseline is the text's, a shallow one
+  leaves the line as it was, one wider than the text adds no empty line, and a formula in a quote is laid out; the
+  first two fail on E0's code.
 - **Screenshots:** `card_math_samples_underbrace` and `_sqrt_fraction` are whole and no longer overlap the next line.
   The other samples with a deep formula, and the lines of `card_math_front_light`, `card_math_back_dark` and
   `card_math_cloze_light` that hold `\int_0^1` or a fraction are 2–5 px taller: those formulas reached below their

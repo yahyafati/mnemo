@@ -36,11 +36,15 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class InlineMathLayoutTest {
-    /** Draws every formula as a blank picture [ASCENT] px above the baseline and as deep as its TeX says (`d<px>`). */
+    /**
+     * Draws every formula as a blank picture [ASCENT] px above the baseline and as deep as its TeX says (`d<px>`),
+     * [WIDTH] px wide, or wider than the text with a `w` at the end. What follows the digits is only there to make the
+     * source long, as a real formula's is.
+     */
     private val painter = object : MathPainter {
         override fun paint(tex: String, display: Boolean, sizePx: Float, color: Color): MathImage {
-            val depth = tex.removePrefix("d").toInt()
-            return MathImage(ImageBitmap(WIDTH, ASCENT + depth), depthPx = depth)
+            val depth = tex.removePrefix("d").takeWhile(Char::isDigit).toInt()
+            return MathImage(ImageBitmap(if (tex.endsWith("w")) 1_000 else WIDTH, ASCENT + depth), depthPx = depth)
         }
     }
 
@@ -55,11 +59,11 @@ class InlineMathLayoutTest {
 
     @Test
     fun aDeepFormulaInAParagraphDoesNotReachTheNextLine() = runDesktopComposeUiTest(width = 400, height = 400) {
-        show("\\(d30\\) and then enough words to fill the first line and wrap onto a second one below it")
+        show("\\($LONG\\) and then enough words to fill the first line and wrap onto a second one below it")
 
         val layout = textLayout()
         assertTrue(layout.lineCount >= 2)
-        val formula = formulaBounds("d30")
+        val formula = formulaBounds(LONG)
         val textTop = textBounds().top
         assertTrue(
             formula.bottom - textTop <= layout.getLineTop(1) + 0.5f,
@@ -84,6 +88,22 @@ class InlineMathLayoutTest {
         markdown.value = "Before x after\n\nand a second paragraph"
         waitForIdle()
         assertEquals(textBounds().height, withFormula)
+    }
+
+    @Test
+    fun aDeepFormulaWiderThanTheTextAddsNoEmptyLine() = runDesktopComposeUiTest(width = 400, height = 400) {
+        show("Before \\(d30w\\)")
+
+        // "Before", then the formula on a line of its own; its strut, which would wrap onto a third line, is dropped.
+        assertEquals(2, textLayout().lineCount)
+    }
+
+    /** A quote measures its content's intrinsic height (the bar beside it), which some layouts can't answer. */
+    @Test
+    fun aFormulaInAQuoteIsLaidOut() = runDesktopComposeUiTest(width = 400, height = 400) {
+        show("Intro \\(d30\\)\n\n> quoted \\(d30\\) text")
+
+        assertEquals(2, onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("d30"))).fetchSemanticsNodes().size)
     }
 
     private fun ComposeUiTest.show(initial: String): MutableState<String> {
@@ -120,5 +140,8 @@ class InlineMathLayoutTest {
         const val WIDTH = 40
         const val ASCENT = 12
         val STYLE = TextStyle(fontSize = 18.sp, lineHeight = 28.sp)
+
+        /** A deep formula with a long source: the text stands it in with its source, the layout with one character. */
+        const val LONG = "d30 + \\underbrace{1 + 2 + \\cdots + n}_{n \\text{ terms}}"
     }
 }

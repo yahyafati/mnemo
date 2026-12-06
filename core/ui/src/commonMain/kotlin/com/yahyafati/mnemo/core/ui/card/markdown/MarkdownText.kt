@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,25 +204,46 @@ private fun TextPiece(
     color: Color,
     skipBlank: Boolean = false,
 ) {
-    if (math == null) {
-        val text = remember(inlines, spans, cloze, sounds) { buildInline(inlines, spans, cloze, sounds) }
-        if (skipBlank && text.isBlank()) return
-        Text(text = text, style = style, color = color)
-        return
+    // Formulas whose strut a line break put on another line (MathInlines.appendStrut): they go without one. The width
+    // they were found at is kept outside the state, so a new width can bring the struts back without recomposing.
+    val unglued = remember(inlines, spans, cloze, sounds, math) { mutableStateOf(emptySet<Int>()) }
+    val ungluedAt = remember(unglued) { intArrayOf(NOT_LAID_OUT) }
+    // Building the text fills the formulas' inline content, so they come together.
+    val built = remember(inlines, spans, cloze, sounds, math, unglued.value) {
+        val formulas = math?.let { MathInlines(it, unglued = unglued.value) }
+        Triple(buildInline(inlines, spans, cloze, sounds, formulas), formulas?.content ?: emptyMap(), formulas?.struts ?: emptyList())
     }
-    // A formula's source stands in for it, so the text is blank with formulas exactly when it is blank without.
-    if (skipBlank && remember(inlines, spans, cloze, sounds) { buildInline(inlines, spans, cloze, sounds).isBlank() }) return
-    // The formulas need the column's width (MathInlines.appendStrut).
-    BoxWithConstraints {
-        val maxWidthPx = constraints.maxWidth
-        // Building the text fills the formulas' inline content, so the two come as a pair.
-        val (text, inlineContent) = remember(inlines, spans, cloze, sounds, math, maxWidthPx) {
-            val formulas = MathInlines(math, maxWidthPx)
-            buildInline(inlines, spans, cloze, sounds, formulas) to formulas.content
-        }
-        Text(text = text, style = style, color = color, inlineContent = inlineContent)
-    }
+    val (text, inlineContent, struts) = built
+    if (skipBlank && text.isBlank()) return
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        inlineContent = inlineContent,
+        onTextLayout = onLayout@{ layout ->
+            if (math == null) return@onLayout
+            val width = layout.layoutInput.constraints.maxWidth
+            if (ungluedAt[0] != width) {
+                val resized = ungluedAt[0] != NOT_LAID_OUT
+                ungluedAt[0] = width
+                if (resized && unglued.value.isNotEmpty()) {
+                    unglued.value = emptySet()
+                    return@onLayout
+                }
+            }
+            val rects = layout.placeholderRects
+            // A strut on its formula's line starts above the formula's baseline (the bottom of its placeholder).
+            val wrapped = struts.filter { strut ->
+                val formula = rects.getOrNull(strut.formulaPlaceholder)
+                val glue = rects.getOrNull(strut.strutPlaceholder)
+                formula != null && glue != null && glue.top >= formula.bottom
+            }
+            if (wrapped.isNotEmpty()) unglued.value += wrapped.map { it.formula }
+        },
+    )
 }
+
+private const val NOT_LAID_OUT = -1
 
 /** A formula on a line of its own, centered, scrolling sideways if it is wider than the card. */
 @Composable
@@ -282,10 +303,15 @@ internal class PlaceholderLine(val top: Float, val bottom: Float) {
 
 /**
  * The inline formulas of one text: each formula the painter could draw becomes an inline content
- * placeholder, in the order the text mentions them. [maxWidthPx] is the width of the text's column.
+ * placeholder, in the order the text mentions them. The formulas numbered in [unglued] (from 0, in that order) get no
+ * strut (see [appendStrut]).
  */
-internal class MathInlines(private val context: MathContext, private val maxWidthPx: Int = Int.MAX_VALUE) {
+internal class MathInlines(private val context: MathContext, private val unglued: Set<Int> = emptySet()) {
     val content = mutableMapOf<String, InlineTextContent>()
+
+    /** The struts appended, for the text's layout to check that each stayed on its formula's line. */
+    val struts = mutableListOf<Strut>()
+    private var formulas = 0
     private val painter get() = context.painter
     private val density get() = context.density
 
@@ -308,7 +334,7 @@ internal class MathInlines(private val context: MathContext, private val maxWidt
             )
         }
         builder.appendInlineContent(id, tex)
-        appendStrut(builder, image.depthPx, image.widthPx)
+        appendStrut(builder, image.depthPx, formulas++, formulaPlaceholder = content.size - 1)
         return true
     }
 
@@ -317,18 +343,26 @@ internal class MathInlines(private val context: MathContext, private val maxWidt
      * the last line) would hang over the next line or be cut off below the text (editing roadmap E1, ADR 0016). After
      * such a formula comes an empty strut, hung from the top of the line as deep as the formula and glued to it by a
      * word joiner so that a line can't break between them: the line makes room for the depth and the baseline stays
-     * put. Not after a formula wider than the column: it takes a line of its own and the strut would wrap onto
-     * another, empty one (those formulas are cut at the right edge anyway; roadmap E2 lays them out like display math).
+     * put. A formula wider than the column still takes a line of its own, and its strut wraps onto another, empty
+     * one: the text's layout finds such a strut ([struts]) and the text is built again with that formula [unglued]
+     * (it is cut at the right edge anyway; roadmap E2 lays those out like display math).
      */
-    private fun appendStrut(builder: AnnotatedString.Builder, depth: Int, width: Int) {
-        if (depth + 1 <= context.line.bottom || width > maxWidthPx) return
+    private fun appendStrut(builder: AnnotatedString.Builder, depth: Int, formula: Int, formulaPlaceholder: Int) {
+        if (depth + 1 <= context.line.bottom || formula in unglued) return
         val id = "math:${content.size}"
         // One pixel more, because the picture is placed on whole pixels and the baseline may fall between two.
         val placeholder = with(density) { Placeholder(0.sp, (context.line.top + depth + 1).toSp(), PlaceholderVerticalAlign.TextTop) }
         content[id] = InlineTextContent(placeholder) {}
         builder.append(WORD_JOINER)
+        struts += Strut(formula, formulaPlaceholder, strutPlaceholder = content.size - 1)
         builder.appendInlineContent(id, WORD_JOINER)
     }
+
+    /**
+     * The [formula]'s strut, and which of the text's placeholders (`TextLayoutResult.placeholderRects`, in the order of
+     * the text, all of them formulas and struts) are the formula's and the strut's.
+     */
+    class Strut(val formula: Int, val formulaPlaceholder: Int, val strutPlaceholder: Int)
 
     private companion object {
         const val WORD_JOINER = "\u2060"

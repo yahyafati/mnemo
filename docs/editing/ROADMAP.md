@@ -144,7 +144,8 @@ desktop an inline formula deeper than its line is followed by an empty `TextTop`
 (`MathInlines`, `PlaceholderLine`, pinned by `InlineMathLayoutTest`); the picture's own placeholder and the baseline
 are as before. The lines of `card_math_front_light`, `card_math_back_dark` and `card_math_cloze_light` that hold an
 `\int_0^1` or a fraction are a few pixels taller: those formulas reached into the next line or, on a text's last line,
-below the text, which clips them in the study card. A formula wider than the column gets no strut (it is cut at the right edge until E2).
+below the text, which clips them in the study card. A formula wider than the column loses its strut after layout, since it would wrap onto an empty line (it is cut at
+the right edge until E2).
 
 ---
 
