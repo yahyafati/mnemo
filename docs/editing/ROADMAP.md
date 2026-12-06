@@ -103,20 +103,29 @@ Owner-only tasks are marked **(owner)**.
 **Done when** the owner has answered, ADR 0016 is in `docs/adr/` (and its README and `docs/README.md`), the sample
 screenshots and the Android test exist, and the reproduction notes name the cause of each of the four problems.
 
+**Status (2026-12-06):** built, waiting on the owner's answers and the check on a real phone (`qa.md` §1.6).
+`MathSamples`, the `card_math_samples_*` screenshots, `KatexHeightTest` and `KatexSwipeTest` (`app/src/androidTest`,
+run on an emulator) and `SwipeOnFormulaTest` (`:feature:study` `desktopTest`) exist; the causes are ADR 0016 "As found
+(E0)". Two findings changed the steps below: on Android the page's height is right and the cut is ink below KaTeX's
+box with no room under it (E1), and on the desktop only a **mouse** drag swipes, while a long inline formula is cut
+off at the right edge (E2).
+
 ---
 
 ## E1: Equations are never cut off (problem 4)
 
 **Build**
 
-- **Android** (`CardHtml`):
-  - `.katex-display { overflow: auto hidden; padding: 0.25em 0; }`: KaTeX's own documentation warns that
-    `overflow-y: hidden` cuts tall glyphs. Tune the padding against the samples.
-  - Measure what is drawn, not the box: give `#content` `display: flow-root` (so the last paragraph's bottom
-    margin stays inside it) and a small bottom padding, and report the larger of its height and the lowest
-    `.katex` bottom. Keep `ResizeObserver` and `document.fonts.ready`.
-  - Check whether the fixed pixel `line-height` on `body` lets inline formulas spill out of their line box; if so,
-    let `.katex` lines grow (`line-height: normal` on `.katex`, or a `min-height` on the paragraph).
+- **Android** (`CardHtml`). E0 found that the reported height already holds every formula's TeX box and no display
+  box cuts anything; what is cut is ink drawn *below* the TeX box (the `\underbrace` label), because the page leaves
+  no room under the last line (ADR 0016). So:
+  - Give `#content` `display: flow-root` (the last block's bottom margin, 7–8 px, stays inside it, so the page no
+    longer scrolls vertically inside its view) and a bottom padding of a few px; tune it with `KatexHeightTest`'s ink
+    check. Measuring the lowest `.katex` bottom instead would change nothing. Keep `ResizeObserver` and
+    `document.fonts.ready`.
+  - `.katex-display { overflow: auto hidden; padding: 0.25em 0; }` stays a good idea (KaTeX's documentation warns
+    that `overflow-y: hidden` cuts tall glyphs), though no sample was cut by it.
+  - The fixed `line-height` on `body` didn't cut anything in E0: the line boxes grow around KaTeX's struts.
 - **Desktop** (`MarkdownText`):
   - An inline formula's depth must count in the layout. Options: a `Placeholder` of the full height with
     `PlaceholderVerticalAlign.TextCenter` adjusted by the depth, or keep `AboveBaseline` and pad the `Text` at the
@@ -140,23 +149,30 @@ baselines change only where something was cut before.
   one** (it waits for the down event, checks the position, and only then calls its slop detector). Vertical drags
   still scroll the card.
 - **Desktop / common:** `DisplayMath` registers its box when the picture is wider than the box. Touchpad and
-  Shift + wheel scroll it as today.
-- **Android:** the page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
+  Shift + wheel scroll it as today, and so does a touch drag (E0). What swipes today is a **mouse** drag: Compose's
+  scrollables ignore mouse drags on the desktop, so the card's detector takes it. Un-ignore `SwipeOnFormulaTest`'s
+  mouse case; whether a mouse drag should also scroll the formula is a choice for this step.
+- **Android:** E0 confirmed that the WebView never wins (`KatexSwipeTest`: the card moved 212 dp, the formula
+  0.8 px): Compose's interop gives the view a move only after the card's detector could claim it, so the fix has to
+  be on the card's side. The page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
   is greater than its `clientWidth`, and sends their rectangles through the bridge whenever the layout changes
   (same `ResizeObserver`). `KatexMathRenderer` turns them into window rectangles and registers them. The WebView
   then gets the drag and scrolls the formula itself.
 - **Show that a formula scrolls:** a fade at the edge that has more (CSS mask on Android, a gradient on the
   desktop), so the user knows to drag it.
 - **Long inline formulas:** on Android, after KaTeX renders, a `.katex` that is wider than the column gets a class
-  that makes it a block with `overflow-x: auto` (it then behaves like display math, including the registry). On the
-  desktop, an inline picture wider than the text column is laid out like `DisplayMath`.
+  that makes it a block with `overflow-x: auto` (it then behaves like display math, including the registry). KaTeX
+  already wraps a long inline formula at its operators; only one that can't break (an `\underbrace`, a matrix) is
+  wider, and today it makes the whole page scroll sideways. On the desktop, an inline picture wider than the text
+  column is laid out like `DisplayMath`; today it is cut off at the right edge (`card_math_samples_long_inline`).
 - Check that **vertical** scrolling of a long card also works when the drag starts on the WebView; fix it if the
   WebView takes it.
 
 **Done when** on a phone (recorded in `qa.md`) a long display formula and a long inline formula scroll sideways
 under the finger without moving the card, a drag elsewhere on the card still swipes, and a long card scrolls
 vertically from anywhere. A `:feature:study` test drives `SwipeableCard` with a registered rectangle (a drag inside
-does not rate, one outside does); the desktop has the same test with `DisplayMath`.
+does not rate, one outside does); the desktop has the same test with `DisplayMath` (`SwipeOnFormulaTest`, its mouse
+case no longer ignored), and `KatexSwipeTest` passes on a device.
 
 ---
 

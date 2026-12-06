@@ -34,6 +34,8 @@ code comments use.
 | [0012](adr/0012-web-extraction.md) | Web extraction and site extractors |
 | [0013](adr/0013-sync.md) | Sync between devices, no server |
 | [0014](adr/0014-pdf-pages-and-images.md) | PDF pages, scanned pages and page images |
+| [0015](adr/0015-context-aware-extraction.md) | Context-aware Smart Extract |
+| [0016](adr/0016-card-editing-and-dollar-math.md) | Card editing and `$` math (proposed) |
 
 ## Roadmaps in progress
 

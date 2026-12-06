@@ -105,6 +105,20 @@ Do this on **Pixel Launcher and Samsung One UI**, both light and dark, and on th
 - [ ] Android 12+ splash: no double splash, no flash of the wrong theme (start the app with the system
       in dark mode while the app is set to light, and the reverse).
 
+### 1.6 Card math on a phone (editing roadmap E0–E3, ADR 0016)
+
+The samples are `MathSamples` (`core/ui/src/commonTest/.../card/samples/MathSamples.kt`). Make one Basic note per
+sample with the sample's text on both sides (each formula appears in a sentence and again as the card's last line),
+then study them on a phone of normal width (debug or release).
+
+- [ ] **Cut formulas (problem 4):** for each sample, on the prompt and the revealed answer, note any formula whose
+      bottom (or top) is cut. E0's emulator run cut only the `\underbrace` label on the answer's last line.
+- [ ] **Sideways drag (problem 3):** drag sideways on the long display formula and on the long inline formula.
+      Today the card swipes (E0, emulator). After E2 the formula scrolls and the card stays; a drag on the text still
+      swipes, and the card scrolls vertically from anywhere.
+- [ ] The device tests: `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.yahyafati.mnemo.card`
+      (`KatexHeightTest`, `KatexSwipeTest`; both fail until E1 and E2).
+
 ## 2. Providers and Smart Extract (Phases 3–4)
 
 Use your own keys. **Never** paste a key into an issue, a log, or this file.
@@ -256,6 +270,10 @@ Build = `versionName (versionCode)` and how it was installed.
 | 1.4 Widget, Samsung One UI | | | | | |
 | 1.5 Icon and splash, Pixel | | | | | |
 | 1.5 Icon and splash, Samsung | | | | | |
+| 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | E0, 2026-12-06: every TeX box fits (0–4 px spare); the answer's `\underbrace` label is cut (ink below its box, no room under the last line); the page is 7–8 px taller than the reported height. Fix: E1 |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | E0, 2026-12-06: the card moved 212 dp, the formula 0.8 px. Fix: E2 |
+| 1.6 Math samples on a real phone (owner) | | | | | |
+| 2.1 `AndroidPdfPageRendererTest` | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | 2026-12-06, its first run: 5 of 6 pass; `everyScanEncodingRendersALegibleJpegWithAWhiteBackground` fails with "scanned-jbig2.pdf should not be blank" |
 | 2 Test connection, hosted | | | | | |
 | 2 Test connection, local | | | | | |
 | 2 Smart Extract 1,000 words < 30 s | | | | | |
