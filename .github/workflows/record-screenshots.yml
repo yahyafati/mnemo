@@ -57,7 +57,8 @@ jobs:
           if [ "$BRANCH" = "$DEFAULT_BRANCH" ] || [ "$GITHUB_REF_TYPE" = "tag" ]; then
             echo "::error::Run this on a feature branch, not on $DEFAULT_BRANCH or a tag."; exit 1
           fi
-          if ! printf '%s' "$MODULE" | grep -Eq '^(:[A-Za-z0-9_-]+)*$'; then
+          # Matched as one string (grep saw no line at all for an empty one, and refused every run without a module).
+          if [ -n "$MODULE" ] && ! [[ "$MODULE" =~ ^(:[A-Za-z0-9_-]+)+$ ]]; then
             echo "::error::module must look like :feature:settings (or be empty)."; exit 1
           fi
       - uses: actions/checkout@v4
