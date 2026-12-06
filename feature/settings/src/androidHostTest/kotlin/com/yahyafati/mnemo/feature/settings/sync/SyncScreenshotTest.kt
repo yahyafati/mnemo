@@ -6,12 +6,15 @@ import com.yahyafati.mnemo.core.data.sync.SyncDeviceSummary
 import com.yahyafati.mnemo.core.data.sync.SyncProblem
 import com.yahyafati.mnemo.core.data.sync.SyncStatus
 import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.util.TimeZone
 
 /** Screenshots of Settings › Sync. Record: ./gradlew :feature:settings:recordRoborazziAndroidHostTest */
 @RunWith(RobolectricTestRunner::class)
@@ -26,6 +29,15 @@ class SyncScreenshotTest {
             SyncDeviceSummary("b", "Work laptop", "Desktop (Windows)", "1.0.0", Instant.parse("2026-10-02T08:00:00Z"), isThisDevice = false),
         ),
     )
+
+    // The screen prints times in the machine's zone: pin it, so the baselines match on every machine and on CI.
+    private val machineZone = TimeZone.getDefault()
+
+    @Before
+    fun pinTimeZone() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+
+    @After
+    fun restoreTimeZone() = TimeZone.setDefault(machineZone)
 
     private fun shot(name: String, state: SyncUiState) = captureRoboImage("src/androidHostTest/screenshots/$name.png") {
         MnemoTheme { SyncScreen(state, SyncCallbacks(), onBack = {}) }
