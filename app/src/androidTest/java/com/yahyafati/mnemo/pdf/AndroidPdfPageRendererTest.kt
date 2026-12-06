@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yahyafati.mnemo.core.ingest.PdfPageRenderer
 import com.yahyafati.mnemo.core.ingest.PdfRenderException
+import com.yahyafati.mnemo.core.ingest.RenderedPage
 import com.yahyafati.mnemo.core.ingest.android.AndroidPdfPageRenderer
 import com.yahyafati.mnemo.core.model.PageRegion
 import com.yahyafati.mnemo.core.model.PdfQuality
@@ -21,7 +22,8 @@ import kotlin.math.max
 
 /**
  * The real `PdfRenderer` on a device (ADR 0014, P3): Robolectric can't run it, so this is the only automatic
- * check that PDFium draws the fixtures. `./gradlew :app:connectedDebugAndroidTest --tests "*AndroidPdfPageRendererTest"`.
+ * check that PDFium draws the fixtures:
+ * `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.pdf.AndroidPdfPageRendererTest`.
  * The fixtures are the ones in `core/ingest/src/commonTest/resources/pdf`, added to this test's assets.
  */
 @RunWith(AndroidJUnit4::class)
@@ -57,6 +59,30 @@ class AndroidPdfPageRendererTest {
                 bitmap.recycle()
             }
         }
+    }
+
+    /**
+     * JBIG2 with MMR coding (rare: jbig2enc and scanners write arithmetic coding, which the case above covers) is drawn
+     * as nothing by the platform's PDFium on API 29 and 35 (ADR 0014, "As built (P3 on a device)"). Whatever a device
+     * does, the page must never pass as a picture when it isn't one: either the blank-page rule catches it (and Smart
+     * Extract says the page came out blank), or it is the same legible page as the CCITT scan.
+     */
+    @Test
+    fun anMmrCodedJbig2PageIsEitherReportedBlankOrLegible() {
+        val ccitt = render("scanned-ccitt.pdf", 2, 800)
+        val mmr = render("scanned-jbig2-mmr.pdf", 2, 800)
+        if (mmr.blank) return
+        val expected = darkPixels(ccitt).toDouble()
+        val got = darkPixels(mmr).toDouble()
+        assertTrue("MMR page drawn like the CCITT one: ccitt $expected, mmr $got", Math.abs(expected - got) / expected < 0.1)
+    }
+
+    private fun darkPixels(page: RenderedPage): Int {
+        val bitmap = BitmapFactory.decodeByteArray(page.bytes, 0, page.bytes.size)
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return pixels.count { (it shr 8 and 0xFF) < 160 }
     }
 
     @Test

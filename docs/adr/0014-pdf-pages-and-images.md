@@ -58,7 +58,8 @@ fifth mode behind the same seam; nothing here prevents it.
 A new seam, `PdfPageRenderer` (`:core:ingest`), renders one page to an encoded image at a given long edge:
 
 - **Android:** the platform `android.graphics.pdf.PdfRenderer` (PDFium), in `androidMain`
-  (`AndroidPdfPageRenderer`). It reads every image codec scans use (CCITT, JBIG2, JPEG 2000) and is fast. It needs
+  (`AndroidPdfPageRenderer`). It reads every image codec scans use (CCITT, JBIG2 except MMR-coded, JPEG 2000; see "As built (P3 on
+  a device)") and is fast. It needs
   a seekable file, so the picked PDF is **copied into `cache/pdf/`** when it is opened (it is at most
   `MAX_FILE_BYTES`, 50 MB). It renders onto a transparent bitmap: fill it white first.
 - **Desktop:** Apache PDFBox's `PDFRenderer`, already in the build. JBIG2 needs
@@ -431,5 +432,32 @@ P8 is the polish the earlier steps left, plus the docs. Everything that needs re
 - **Docs.** The privacy policy lists the page images and when they are sent; the store text says scans work with a vision model; the F-Droid changelog
   mentions PDFs; `docs/desktop/install.md` has a PDFs section that says JPEG 2000 pages are blank on the desktop (this ADR's rendering section).
 - **Not done / open.** The owner's QA pass (real scans, handwriting, a 600-page textbook by chapter, an OCR-layer PDF, an Internet Archive scan, a password-protected
-  PDF, on a phone and on the desktop, with a hosted and a local model) and the provider measurements of P0; the Android renderer's device test; arrow keys do not
+  PDF, on a phone and on the desktop, with a hosted and a local model) and the provider measurements of P0; the Android renderer's device test (run since: "As built (P3 on a device)"); arrow keys do not
   scroll a zoomed page (Shift + arrows do); PDF links stay text-only (the optional item, left for the owner to ask for).
+
+## As built (P3 on a device, 2026-12-06)
+
+`AndroidPdfPageRendererTest` ran for the first time on two emulators: Pixel Fold, Android 15 (API 35,
+`AE3A.240806.036`), and Pixel 6, Android 10 (API 29, minSdk, `QSR1.211112.011`). Its first run failed: the JBIG2
+fixture came out blank. What a probe on both found:
+
+- **PDFium on Android draws JBIG2.** An arithmetic-coded generic region (MQ coding, template 0: what `jbig2enc`'s
+  generic mode, and scanners, write) darkens exactly as many pixels as the CCITT scan of the same page on both API
+  levels.
+- **It draws nothing of the MMR-coded fixture.** `scanned-jbig2.pdf` was MMR (P0's note). On API 35 the page stays
+  pure white (one colour in the bitmap), on API 29 it gets three near-white colours and no ink; adding an end-of-page
+  segment or removing the G4 data's end-of-facsimile-block code changes nothing. Desktop PDFium (pypdfium2, a 2026
+  build), MuPDF and PDFBox with `jbig2-imageio` decode the same file cleanly, so it is the platform's older PDFium,
+  not the file. MMR inside JBIG2 is rare in real PDFs; this is what we measured on these two builds, not a rule for
+  every device (an updated PDF module may draw it).
+- **The blank-page rule judged right.** No ink was drawn, so `blank` was correct, and such a page reaches the user
+  as a blank one, never as an empty picture sent to a provider: "Page n, nothing to show" in the page grid and
+  "This page can't be shown." in the large view (the figure cropper shows no page either); in Page images it is
+  left out of its group's request (a group of only blank pages sends nothing); after Read with AI it is counted in
+  "n pages came out blank and were left out". It is not told apart from a page that is really empty (P3).
+- **Fixtures.** `scanned-jbig2.pdf` is now arithmetic-coded (`make_pdf_fixtures.py` has a small MQ encoder);
+  the MMR file is kept, byte for byte the old one, as `scanned-jbig2-mmr.pdf`. The device test's encoding loop passes
+  with the new file; a separate case accepts the MMR page either as `blank` or as legible (within 10 % of the CCITT
+  page's ink), so a device that draws it still passes. The desktop test renders both JBIG2 files.
+- **Still not covered.** `jbig2enc -s` (symbol dictionaries and text regions, with `/JBIG2Globals`), the usual
+  form of a JBIG2 scan, has no fixture; nor has JPEG 2000 on Android, which the rendering section says PDFium reads.

@@ -66,6 +66,7 @@ class PdfFixturesTest {
             "scanned.pdf" to "FlateDecode",
             "scanned-ccitt.pdf" to "CCITTFaxDecode",
             "scanned-jbig2.pdf" to "JBIG2Decode",
+            "scanned-jbig2-mmr.pdf" to "JBIG2Decode",
         )
         for ((file, filter) in expectedFilters) {
             open(file).use { doc ->
