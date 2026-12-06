@@ -16,7 +16,7 @@ Markdown subset), [ADR 0004](../adr/0004-media-and-math.md) (KaTeX on Android) a
 [ADR 0010](../adr/0010-desktop-with-compose-multiplatform.md) (JLaTeXMath on the desktop) first. The decisions this
 work makes go in **ADR 0016** (written in E0).
 
-**Proposed defaults (2026-12-05, not yet confirmed by the owner; settle them in E0):**
+**Defaults (proposed 2026-12-05, confirmed by the owner in E0 on 2026-12-06; ADR 0016):**
 
 | Question | Proposed default | The other option |
 |---|---|---|
@@ -103,20 +103,29 @@ Owner-only tasks are marked **(owner)**.
 **Done when** the owner has answered, ADR 0016 is in `docs/adr/` (and its README and `docs/README.md`), the sample
 screenshots and the Android test exist, and the reproduction notes name the cause of each of the four problems.
 
+**Status (2026-12-06):** done, except the check on a real phone (`qa.md` §1.6). The owner accepted the defaults and chose the preview pinned under the field (E6).
+`MathSamples`, the `card_math_samples_*` screenshots, `KatexHeightTest` and `KatexSwipeTest` (`app/src/androidTest`,
+run on an emulator) and `SwipeOnFormulaTest` (`:feature:study` `desktopTest`) exist; the causes are ADR 0016 "As found
+(E0)". Two findings changed the steps below: on Android the page's height is right and the cut is ink below KaTeX's
+box with no room under it (E1), and on the desktop only a **mouse** drag swipes, while a long inline formula is cut
+off at the right edge (E2).
+
 ---
 
 ## E1: Equations are never cut off (problem 4)
 
 **Build**
 
-- **Android** (`CardHtml`):
-  - `.katex-display { overflow: auto hidden; padding: 0.25em 0; }`: KaTeX's own documentation warns that
-    `overflow-y: hidden` cuts tall glyphs. Tune the padding against the samples.
-  - Measure what is drawn, not the box: give `#content` `display: flow-root` (so the last paragraph's bottom
-    margin stays inside it) and a small bottom padding, and report the larger of its height and the lowest
-    `.katex` bottom. Keep `ResizeObserver` and `document.fonts.ready`.
-  - Check whether the fixed pixel `line-height` on `body` lets inline formulas spill out of their line box; if so,
-    let `.katex` lines grow (`line-height: normal` on `.katex`, or a `min-height` on the paragraph).
+- **Android** (`CardHtml`). E0 found that the reported height already holds every formula's TeX box and no display
+  box cuts anything; what is cut is ink drawn *below* the TeX box (the `\underbrace` label), because the page leaves
+  no room under the last line (ADR 0016). So:
+  - Give `#content` `display: flow-root` (the last block's bottom margin, 7–8 px, stays inside it, so the page no
+    longer scrolls vertically inside its view) and a bottom padding of a few px; tune it with `KatexHeightTest`'s ink
+    check. Measuring the lowest `.katex` bottom instead would change nothing. Keep `ResizeObserver` and
+    `document.fonts.ready`.
+  - `.katex-display { overflow: auto hidden; padding: 0.25em 0; }` stays a good idea (KaTeX's documentation warns
+    that `overflow-y: hidden` cuts tall glyphs), though no sample was cut by it.
+  - The fixed `line-height` on `body` didn't cut anything in E0: the line boxes grow around KaTeX's struts.
 - **Desktop** (`MarkdownText`):
   - An inline formula's depth must count in the layout. Options: a `Placeholder` of the full height with
     `PlaceholderVerticalAlign.TextCenter` adjusted by the depth, or keep `AboveBaseline` and pad the `Text` at the
@@ -127,6 +136,16 @@ screenshots and the Android test exist, and the reproduction notes name the caus
 **Done when** every sample in `MathSamples` shows whole: the desktop screenshots are re-recorded and compared by
 eye, the Android instrumented test passes, and the phone check in `qa.md` has no cut formula. `card_math_*`
 baselines change only where something was cut before.
+
+**Status (2026-12-06):** built; open: the check on a real phone (`qa.md` §1.6). As built (ADR 0016 "As built (E1)"):
+on Android `#content` is `flow-root` with no trailing margin, a 4 px bottom padding and `overflow-y: clip`
+(`KatexHeightTest` passes on the emulators); `.katex-display` is unchanged, since no sample is cut by it. On the
+desktop an inline formula deeper than its line is followed by an empty `TextTop` strut glued on with a word joiner
+(`MathInlines`, `PlaceholderLine`, pinned by `InlineMathLayoutTest`); the picture's own placeholder and the baseline
+are as before. The lines of `card_math_front_light`, `card_math_back_dark` and `card_math_cloze_light` that hold an
+`\int_0^1` or a fraction are a few pixels taller: those formulas reached into the next line or, on a text's last line,
+below the text, which clips them in the study card. A formula wider than the column loses its strut after layout, since it would wrap onto an empty line (it is cut at
+the right edge until E2).
 
 ---
 
@@ -140,23 +159,30 @@ baselines change only where something was cut before.
   one** (it waits for the down event, checks the position, and only then calls its slop detector). Vertical drags
   still scroll the card.
 - **Desktop / common:** `DisplayMath` registers its box when the picture is wider than the box. Touchpad and
-  Shift + wheel scroll it as today.
-- **Android:** the page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
+  Shift + wheel scroll it as today, and so does a touch drag (E0). What swipes today is a **mouse** drag: Compose's
+  scrollables ignore mouse drags on the desktop, so the card's detector takes it. Un-ignore `SwipeOnFormulaTest`'s
+  mouse case; whether a mouse drag should also scroll the formula is a choice for this step.
+- **Android:** E0 confirmed that the card wins (`KatexSwipeTest`: the card moved 212 dp, the formula 0.8 px). Compose's
+  interop (`PointerInteropFilter`) lets the card's detector claim a move before the view can keep it, so the fix
+  most likely has to be on the card's side (ADR 0016). The page measures every `.katex-display` (and every wide inline formula, below) whose `scrollWidth`
   is greater than its `clientWidth`, and sends their rectangles through the bridge whenever the layout changes
   (same `ResizeObserver`). `KatexMathRenderer` turns them into window rectangles and registers them. The WebView
   then gets the drag and scrolls the formula itself.
 - **Show that a formula scrolls:** a fade at the edge that has more (CSS mask on Android, a gradient on the
   desktop), so the user knows to drag it.
 - **Long inline formulas:** on Android, after KaTeX renders, a `.katex` that is wider than the column gets a class
-  that makes it a block with `overflow-x: auto` (it then behaves like display math, including the registry). On the
-  desktop, an inline picture wider than the text column is laid out like `DisplayMath`.
+  that makes it a block with `overflow-x: auto` (it then behaves like display math, including the registry). KaTeX
+  already wraps a long inline formula at its operators; only one that can't break (an `\underbrace`, a matrix) is
+  wider, and today it makes the whole page scroll sideways. On the desktop, an inline picture wider than the text
+  column is laid out like `DisplayMath`; today it is cut off at the right edge (`card_math_samples_long_inline`).
 - Check that **vertical** scrolling of a long card also works when the drag starts on the WebView; fix it if the
   WebView takes it.
 
 **Done when** on a phone (recorded in `qa.md`) a long display formula and a long inline formula scroll sideways
 under the finger without moving the card, a drag elsewhere on the card still swipes, and a long card scrolls
 vertically from anywhere. A `:feature:study` test drives `SwipeableCard` with a registered rectangle (a drag inside
-does not rate, one outside does); the desktop has the same test with `DisplayMath`.
+does not rate, one outside does); the desktop has the same test with `DisplayMath` (`SwipeOnFormulaTest`, its mouse
+case no longer ignored), and `KatexSwipeTest` passes on a device.
 
 ---
 
@@ -242,8 +268,7 @@ not merged.
   turn it off for the back field and keep it on the front).
 - **Preview where it can be seen:** on a wide window (`LocalWindowLayout`), editor and preview side by side, the
   preview following the field that has focus (front field → front side, back → back). On a phone, a collapsible
-  preview pinned under the field being edited, or a Preview tab in the editor's top bar (pick one with the owner
-  in E0).
+  preview pinned under the field being edited (the owner's choice in E0).
 - Keep `editorFieldColors()`, the existing labels and strings; new strings go in `:feature:create` and `:core:ui`
   `strings.xml`.
 
