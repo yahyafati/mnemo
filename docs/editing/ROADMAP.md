@@ -184,6 +184,18 @@ vertically from anywhere. A `:feature:study` test drives `SwipeableCard` with a 
 does not rate, one outside does); the desktop has the same test with `DisplayMath` (`SwipeOnFormulaTest`, its mouse
 case no longer ignored), and `KatexSwipeTest` passes on a device.
 
+**Status (2026-12-06):** built; open: the check on a real phone (`qa.md` §1.6). As built (ADR 0016 "As built (E2)"):
+`SwipeExclusions` / `Modifier.swipeExclusion` / `Modifier.horizontalSwipe` in `:core:ui/card` (`SwipeableCard` provides
+the registry through `LocalSwipeExclusions`); a place registers only while it scrolls. On the desktop display math,
+code blocks and inline formulas wider than the column (now on a scrolling line of their own) fade the edge that has
+more and also scroll under a **mouse drag**, so the release doesn't flip the card. On Android the page reports its
+scrolling rectangles (`onScrollers`), marks an inline formula with an unbreakable piece wider than its line `.wide`
+(a scrolling block), fades the edges with a CSS mask, and the view claims a sideways drag that starts on a formula
+(`SidewaysDragClaim`). `long_inline` turned out to wrap on Android; the new sample `wide_inline` is the one that made
+the page scroll sideways. `KatexSwipeTest` (rewritten around the shared detector, with a flip and a scrolling face) and
+`KatexHeightTest` pass on API 35 and API 29 emulators. The desktop baselines that change (`long_display`, `long_inline`,
+the new `wide_inline`) are re-recorded on CI.
+
 ---
 
 ## E3: Full-screen formula viewer

@@ -118,7 +118,8 @@ then study them on a phone of normal width (debug or release).
       Today the card swipes (E0, emulator). After E2 the formula scrolls and the card stays; a drag on the text still
       swipes, and the card scrolls vertically from anywhere.
 - [ ] The device tests: `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.yahyafati.mnemo.card`
-      (`KatexHeightTest`, `KatexSwipeTest`; the first passes since E1, the second fails until E2).
+      (`KatexHeightTest`, `KatexSwipeTest`; both pass since E2). For the sideways drag on a real phone, also use the
+      `wide_inline` sample: `long_inline` wraps on Android, so it has nothing to scroll.
 
 ## 2. Providers and Smart Extract (Phases 3–4)
 
@@ -275,6 +276,9 @@ Build = `versionName (versionCode)` and how it was installed.
 | 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E1, `connectedDebugAndroidTest` | ✅ | E1, 2026-12-06: nothing cut, at least 10 device px under the lowest ink, the page doesn't scroll inside its view |
 | 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E1, `connectedDebugAndroidTest` | ✅ | E1, 2026-12-06: as on API 35 |
 | 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | E0, 2026-12-06: the card moved 212 dp, the formula 0.8 px. Fix: E2 |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: display formula scrolled 448 px, wide inline 159 px, card 0 dp, no flip; a drag on the text moved the card 212 dp; a drag down from a formula scrolled the face 250 dp |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: as on API 35 (452 px, 163 px) |
+| 1.6 Math samples, height and width (`KatexHeightTest`) | Emulators Pixel Fold API 35, Pixel 6 API 29 | 15, 10 | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: with `wide_inline`, no page wider than its column (the answer's `\underbrace` sample 2 px), nothing cut |
 | 1.6 Math samples on a real phone (owner) | | | | | |
 | 2 Test connection, hosted | | | | | |
 | 2 Test connection, local | | | | | |

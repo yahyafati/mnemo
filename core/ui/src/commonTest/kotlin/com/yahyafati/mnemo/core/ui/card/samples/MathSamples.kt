@@ -51,13 +51,25 @@ object MathSamples {
         display = true,
     )
 
-    /** An inline formula that can't fit on one line of a phone's card. */
+    /**
+     * An inline formula that can't fit on one line of a phone's card. KaTeX breaks it after its operators, so on Android
+     * it wraps; the desktop draws it as one picture, wider than the card.
+     */
     val longInline = Sample(
         "long_inline",
         "\\left(\\sum_{k=0}^{n} \\binom{n}{k} x^k y^{n-k}\\right) = (x + y)^n = x^n + n x^{n-1} y + \\frac{n(n-1)}{2} x^{n-2} y^2 + \\cdots + y^n",
     )
 
+    /**
+     * An inline formula with a piece wider than a phone's card that KaTeX can't break (one `\underbrace`): before
+     * roadmap E2 it made the whole Android page scroll sideways; since E2 it is a scrolling line of its own.
+     */
+    val wideInline = Sample(
+        "wide_inline",
+        "\\underbrace{a_0 + a_1 x + a_2 x^2 + a_3 x^3 + a_4 x^4 + a_5 x^5 + a_6 x^6 + a_7 x^7}_{\\text{eight terms}}",
+    )
+
     val all: List<Sample> = listOf(
-        fractionAtLineEnd, integral, sum, product, matrix, underbrace, nestedRoot, descender, longDisplay, longInline,
+        fractionAtLineEnd, integral, sum, product, matrix, underbrace, nestedRoot, descender, longDisplay, longInline, wideInline,
     )
 }
