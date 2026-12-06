@@ -121,7 +121,47 @@ must change both, and `AnkiHtml.escapeInline` (which escapes a `$` only next to 
 - E1 (Android) is bottom slack, not a different measurement; the roadmap's E1 says so now.
 - E2 has three inputs: the Android interop race, the desktop's mouse drag, and long inline formulas on both
   platforms (a page that scrolls sideways on Android, a picture cut at the right edge on the desktop).
-- The device tests `KatexHeightTest` and `KatexSwipeTest` fail until E1 and E2; they are not in CI (no device), and
-  `SwipeOnFormulaTest`'s mouse case is `@Ignore`d until E2 so `desktopTest` stays green.
+- The device tests `KatexHeightTest` and `KatexSwipeTest` failed until E1 and E2 (`KatexHeightTest` passes since E1);
+  they are not in CI (no device), and `SwipeOnFormulaTest`'s mouse case is `@Ignore`d until E2 so `desktopTest` stays
+  green.
 - `:app`'s device tests no longer depend on `:core:testing`: it put Robolectric on the device classpath, whose thread
   checker broke `ActivityScenario` and `startActivitySync` on a device.
+
+## As built (E1)
+
+Problem 4 is fixed on both platforms; the check on a real phone is the owner's (`qa.md` §1.6).
+
+- **Android** (`CardHtml`): `#content { display: flow-root; padding-bottom: 4px; overflow-y: clip; }`, and the last
+  block of `#content` (or of the cloze's `.when-hidden` / `.when-revealed`) has no bottom margin. Tried in turn with
+  `KatexHeightTest`, which also checks now that the page doesn't scroll down inside a view of the reported height
+  (`scrollTop` after scrolling to the end; `scrollHeight` can't tell, being never less than the view):
+  - `flow-root` alone keeps the last block's 8 px margin inside `#content`: nothing is cut and the page no longer
+    scrolls, but every math card grows 8 px at the bottom, which a card without math doesn't have.
+  - Without that margin and with no padding, the underbrace's ink touches the bottom again, and the page scrolls by
+    4–7 px: KaTeX's invisible positioning boxes (`.pstrut` and friends) reach below the last line.
+  - So a 4 px padding for the ink (every sample then has at least 10 device pixels, about 4 CSS px, under its lowest
+    ink) and `overflow-y: clip`, which cuts those invisible boxes at the padding edge without making `#content` a
+    scroller (as `hidden` would) or touching sideways overflow (a page wider than its column is E2's). A WebView too old
+    for `overflow: clip` (before Chromium 90) ignores it and scrolls by those few pixels, as before; the ink is still
+    whole. Math cards are 4 CSS px taller than in 1.1.0.
+  - `.katex-display` keeps `margin: 8px 0; overflow-y: hidden` and gets no padding: no sample reaches outside it, and
+    padding would change the spacing of every display formula.
+- **Desktop** (`MarkdownText`): Compose has no placeholder alignment that puts a placeholder's baseline at a given
+  height, so the formula's own placeholder stays as it was (`AboveBaseline`, as tall as the formula's ascent, the
+  picture hanging below it by its depth) and a formula deeper than its line is followed by an empty strut: a
+  zero-wide `TextTop` placeholder that reaches the formula's depth (plus a pixel for rounding) below the baseline,
+  glued to the formula by a word joiner (U+2060) so a line can't break between them. `PlaceholderLine` measures, once
+  per text style, where a `TextTop` placeholder's top falls and how far the line reaches below the baseline (Compose
+  trims the line height's leading under a text's last line, so that is the letters' descent there). Tried first:
+  one taller placeholder per formula (`TextTop` when the formula is no taller than the letters, `TextCenter`
+  otherwise); `TextCenter` grows the line above as much as below, which left a gap above a deep `\underbrace`.
+  A formula wider than the column (`BoxWithConstraints`) gets no strut: it takes a line of its own, and the strut
+  would wrap onto another, empty one; it stays cut at the right edge until E2.
+  `InlineMathLayoutTest` (`:core:ui` `desktopTest`, a fake painter) pins it: a deep formula on the last line is inside
+  the text, one in a paragraph ends above the next line, its baseline is the text's, and a shallow one leaves the line
+  as it was; the first two fail on E0's code.
+- **Screenshots:** `card_math_samples_underbrace` and `_sqrt_fraction` are whole and no longer overlap the next line.
+  The other samples with a deep formula, and the lines of `card_math_front_light`, `card_math_back_dark` and
+  `card_math_cloze_light` that hold `\int_0^1` or a fraction are 2–5 px taller: those formulas reached below their
+  line, into the next one or, on a text's last line, outside the text, which the study card clips. `long_display`, `pmatrix` and `long_inline` are unchanged. E0's samples test now
+  pins the light theme (it followed the system's, so a Mac in dark mode recorded dark screenshots).

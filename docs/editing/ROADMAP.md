@@ -137,6 +137,15 @@ off at the right edge (E2).
 eye, the Android instrumented test passes, and the phone check in `qa.md` has no cut formula. `card_math_*`
 baselines change only where something was cut before.
 
+**Status (2026-12-06):** built; open: the check on a real phone (`qa.md` §1.6). As built (ADR 0016 "As built (E1)"):
+on Android `#content` is `flow-root` with no trailing margin, a 4 px bottom padding and `overflow-y: clip`
+(`KatexHeightTest` passes on the emulators); `.katex-display` is unchanged, since no sample is cut by it. On the
+desktop an inline formula deeper than its line is followed by an empty `TextTop` strut glued on with a word joiner
+(`MathInlines`, `PlaceholderLine`, pinned by `InlineMathLayoutTest`); the picture's own placeholder and the baseline
+are as before. The lines of `card_math_front_light`, `card_math_back_dark` and `card_math_cloze_light` that hold an
+`\int_0^1` or a fraction are a few pixels taller: those formulas reached into the next line or, on a text's last line,
+below the text, which clips them in the study card. A formula wider than the column gets no strut (it is cut at the right edge until E2).
+
 ---
 
 ## E2: Long equations scroll instead of swiping the card (problem 3)

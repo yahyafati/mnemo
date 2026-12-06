@@ -36,15 +36,17 @@ import kotlin.math.roundToInt
  * Does the KaTeX page report a height that holds every formula (editing roadmap E0, problem 4)? Robolectric can't run
  * a WebView, so this is the device check: each of [MathSamples] is loaded the way `KatexMathRenderer` loads it
  * (`CardHtml.document`, the app's assets, a phone's text column), and the height the page sends through the bridge,
- * which becomes the WebView's height in Compose, is checked three ways:
+ * which becomes the WebView's height in Compose, is checked four ways:
  * - against the lowest formula's TeX box: KaTeX gives each formula `.katex-strut`s (`.strut` before KaTeX 0.18) exactly
  *   as tall as its box (height + depth);
  * - each display formula against its own box, which has `overflow-y: hidden`;
- * - against the ink: the view is given the reported height and drawn, and no dark pixel may touch its bottom edge.
+ * - against the ink: the view is given the reported height and drawn, and no dark pixel may touch its bottom edge;
+ * - against the page itself: in a view of the reported height it must not scroll down.
  *
- * As found in E0 (ADR 0016, emulator Pixel Fold API 35): the first two pass with 0–4 px to spare; the ink check fails
- * on the answer's `\underbrace`, whose label is drawn below its TeX box, because the page leaves no room under the
- * last line. It fails until roadmap E1.
+ * As found in E0 (ADR 0016, emulator Pixel Fold API 35): the first two passed with 0–4 px to spare; the ink check
+ * failed on the answer's `\underbrace`, whose label is drawn below its TeX box, because the page left no room under
+ * the last line, and the page scrolled by the last block's collapsed-out margin (7–8 px). Since roadmap E1 (the
+ * `#content` rules in `CardHtml`) all four pass, with at least 10 device pixels under the lowest ink.
  *
  * `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.card.KatexHeightTest`
  * Every measurement is also logged under the tag `KatexHeightTest` (`adb logcat -s KatexHeightTest`), and the
@@ -64,16 +66,18 @@ class KatexHeightTest {
         val displayOverflow: List<Double>,
         /** Display formulas wider than the column (they scroll sideways). */
         val wideDisplays: Int,
-        /** The document's own size (CSS px): taller than [reported] or wider than the column means the page scrolls. */
+        /** The document's own size (CSS px): wider than the column means the page scrolls sideways. */
         val scrollHeight: Int,
         val scrollWidth: Int,
+        /** How far the page scrolls down inside a view of the reported height, in CSS px (0 = it doesn't). */
+        val scrolls: Double,
         /** Rows of the view, at the reported height, from the lowest drawn pixel to the bottom edge (0 = ink touches it). */
         val inkMargin: Int,
     ) {
         val cut get() = formulaBottom - reported
         override fun toString() =
             "reported=$reported formulaBottom=${"%.1f".format(formulaBottom)} displayOverflow=$displayOverflow " +
-                "wideDisplays=$wideDisplays scroll=${scrollWidth}x$scrollHeight inkMargin=$inkMargin"
+                "wideDisplays=$wideDisplays scroll=${scrollWidth}x$scrollHeight scrolls=$scrolls inkMargin=$inkMargin"
     }
 
     @Test
@@ -88,6 +92,7 @@ class KatexHeightTest {
             Log.i(TAG, "$side ${sample.id}: $m")
             buildList {
                 if (m.inkMargin == 0) add("${sample.id}: drawn at the reported height, the formula touches the bottom edge")
+                if (m.scrolls > 0.5) add("${sample.id}: the page scrolls ${m.scrolls} px down inside its view of ${m.reported} px")
                 if (m.cut > 0.5) add("${sample.id}: the page reports ${m.reported} px but the formula ends at ${"%.1f".format(m.formulaBottom)} px")
                 m.displayOverflow.forEach { add("${sample.id}: a display formula reaches ${"%.1f".format(it)} px outside its box") }
             }.takeIf { it.isNotEmpty() }?.joinToString("\n")
@@ -146,6 +151,7 @@ class KatexHeightTest {
                     wideDisplays = now.getInt("wide"),
                     scrollHeight = atHeight.getInt("scrollHeight"),
                     scrollWidth = atHeight.getInt("scrollWidth"),
+                    scrolls = atHeight.getDouble("scrolls"),
                     inkMargin = ink,
                 )
             }
@@ -236,11 +242,16 @@ class KatexHeightTest {
                   if (out > 0.5) overflow.push(out);
                 });
               });
+              var scroller = document.scrollingElement;
+              scroller.scrollTop = 100000;
+              var scrolls = scroller.scrollTop;
+              scroller.scrollTop = 0;
               return JSON.stringify({
                 fonts: document.fonts.status,
                 katex: c.querySelectorAll('.katex').length,
                 height: Math.ceil(c.getBoundingClientRect().height),
                 bottom: bottom, overflow: overflow, wide: wide,
+                scrolls: scrolls,
                 scrollHeight: document.documentElement.scrollHeight,
                 scrollWidth: document.documentElement.scrollWidth
               });
