@@ -139,7 +139,7 @@ Note what read well, token use and timing in the log.
       600-page textbook by chapter, a PDF with an OCR layer, an Internet Archive scan (often JPEG 2000: blank on
       the desktop, see `docs/desktop/install.md`), a password-protected PDF. Every mode (Text, Auto, Read with AI,
       Page images), the page grid, the large view and the figure cropper, and the Android `PdfRenderer` device test
-      (`./gradlew connectedDebugAndroidTest --tests "*AndroidPdfPageRendererTest*"`).
+      (`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.pdf.AndroidPdfPageRendererTest`).
 - [ ] **Links** (ADR 0012): about 20 real links: Wikipedia in three languages (sections picker, a `#Fragment`, a
       disambiguation page), a math-heavy article, news, blogs, documentation (MDN, Kotlin docs), a PDF link, a page
       behind a cookie wall.

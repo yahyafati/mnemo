@@ -58,8 +58,8 @@ fifth mode behind the same seam; nothing here prevents it.
 A new seam, `PdfPageRenderer` (`:core:ingest`), renders one page to an encoded image at a given long edge:
 
 - **Android:** the platform `android.graphics.pdf.PdfRenderer` (PDFium), in `androidMain`
-  (`AndroidPdfPageRenderer`). It reads every image codec scans use (CCITT, JBIG2, JPEG 2000) and is fast (but not
-  MMR-coded JBIG2: "As built (P3 on a device)"). It needs
+  (`AndroidPdfPageRenderer`). It reads every image codec scans use (CCITT, JBIG2 except MMR-coded, JPEG 2000; see "As built (P3 on
+  a device)") and is fast. It needs
   a seekable file, so the picked PDF is **copied into `cache/pdf/`** when it is opened (it is at most
   `MAX_FILE_BYTES`, 50 MB). It renders onto a transparent bitmap: fill it white first.
 - **Desktop:** Apache PDFBox's `PDFRenderer`, already in the build. JBIG2 needs
@@ -432,7 +432,7 @@ P8 is the polish the earlier steps left, plus the docs. Everything that needs re
 - **Docs.** The privacy policy lists the page images and when they are sent; the store text says scans work with a vision model; the F-Droid changelog
   mentions PDFs; `docs/desktop/install.md` has a PDFs section that says JPEG 2000 pages are blank on the desktop (this ADR's rendering section).
 - **Not done / open.** The owner's QA pass (real scans, handwriting, a 600-page textbook by chapter, an OCR-layer PDF, an Internet Archive scan, a password-protected
-  PDF, on a phone and on the desktop, with a hosted and a local model) and the provider measurements of P0; the Android renderer's device test; arrow keys do not
+  PDF, on a phone and on the desktop, with a hosted and a local model) and the provider measurements of P0; the Android renderer's device test (run since: "As built (P3 on a device)"); arrow keys do not
   scroll a zoomed page (Shift + arrows do); PDF links stay text-only (the optional item, left for the owner to ask for).
 
 ## As built (P3 on a device, 2026-12-06)

@@ -22,7 +22,8 @@ import kotlin.math.max
 
 /**
  * The real `PdfRenderer` on a device (ADR 0014, P3): Robolectric can't run it, so this is the only automatic
- * check that PDFium draws the fixtures. `./gradlew :app:connectedDebugAndroidTest --tests "*AndroidPdfPageRendererTest"`.
+ * check that PDFium draws the fixtures:
+ * `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.pdf.AndroidPdfPageRendererTest`.
  * The fixtures are the ones in `core/ingest/src/commonTest/resources/pdf`, added to this test's assets.
  */
 @RunWith(AndroidJUnit4::class)
