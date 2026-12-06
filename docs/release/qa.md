@@ -139,7 +139,7 @@ Note what read well, token use and timing in the log.
       600-page textbook by chapter, a PDF with an OCR layer, an Internet Archive scan (often JPEG 2000: blank on
       the desktop, see `docs/desktop/install.md`), a password-protected PDF. Every mode (Text, Auto, Read with AI,
       Page images), the page grid, the large view and the figure cropper, and the Android `PdfRenderer` device test
-      (`./gradlew connectedDebugAndroidTest --tests "*AndroidPdfPageRendererTest*"`).
+      (`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.pdf.AndroidPdfPageRendererTest`).
 - [ ] **Links** (ADR 0012): about 20 real links: Wikipedia in three languages (sections picker, a `#Fragment`, a
       disambiguation page), a math-heavy article, news, blogs, documentation (MDN, Kotlin docs), a PDF link, a page
       behind a cookie wall.
@@ -260,6 +260,9 @@ Build = `versionName (versionCode)` and how it was installed.
 | 2 Test connection, local | | | | | |
 | 2 Smart Extract 1,000 words < 30 s | | | | | |
 | 2.1 PDFs (list which) | | | | | |
+| 2.1 `AndroidPdfPageRendererTest` | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ✅ | 2026-12-06: 7 of 7 after the fix. The first run's blank JBIG2 page was the fixture's MMR coding, which this PDFium draws nothing of; arithmetic-coded JBIG2 (what scanners write) draws, and `scanned-jbig2.pdf` is that now (ADR 0014, "As built (P3 on a device)") |
+| 2.1 `AndroidPdfPageRendererTest` | Emulator Pixel 6 | 10 (API 29) | 1.1.0 debug, `connectedDebugAndroidTest` | ✅ | 2026-12-06: 7 of 7; MMR-coded JBIG2 is blank here too, and reported blank |
+| 2.1 `AndroidPdfPageRendererTest` on a real phone (owner) | | | | | |
 | 2.1 Links (list which) | | | | | |
 | 2.1 Books (list which) | | | | | |
 | 2.1 Card quality after C1 (model, density) | | | | | |

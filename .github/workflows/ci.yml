@@ -124,8 +124,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/fdroid/fastlane.py
 
-  # The baselines are recorded on macOS. Font rasterization can differ on Linux, so this job
-  # reports but does not block until the baselines are recorded on the CI image too.
+  # Each set of baselines is checked on the system the Record screenshots workflow records it on:
+  # Android (Robolectric) on Ubuntu, desktop on macOS arm64, because Skia's output and the emoji
+  # differ on other systems (CLAUDE.md "Commands").
   screenshots:
     name: Screenshot baselines
     runs-on: ubuntu-latest
@@ -137,4 +138,19 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew verifyRoborazziAndroidHostTest verifyRoborazziDesktop
+      - run: ./gradlew verifyRoborazziAndroidHostTest
+
+  # A runner image update can move the text by a pixel, so this reports but does not block:
+  # re-record with Record screenshots (target desktop) when it fails on an unchanged screen.
+  desktop-screenshots:
+    name: Screenshot baselines (desktop)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew verifyRoborazziDesktop

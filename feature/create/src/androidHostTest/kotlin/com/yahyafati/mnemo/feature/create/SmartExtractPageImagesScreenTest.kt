@@ -142,13 +142,21 @@ class SmartExtractPageImagesScreenTest {
         composeRule.onNodeWithText("p. 2").assertExists()
         composeRule.onNodeWithContentDescription("Open page 2").performClick()
         composeRule.onNodeWithText("Page 2 of 6").assertExists()
-        composeRule.onNodeWithContentDescription("Page 2 of the PDF").assertExists()
+        waitForImage("Page 2 of the PDF")
 
         composeRule.onNodeWithContentDescription("Next page").performClick()
         composeRule.onNodeWithText("Page 3 of 6").assertExists()
         composeRule.onNodeWithContentDescription("Close").performClick()
         composeRule.onNodeWithText("Page 3 of 6").assertDoesNotExist()
         assertNull(viewModel.uiState.value.pdf?.viewPage)
+    }
+
+    /**
+     * Pictures are decoded on `Dispatchers.IO` inside `produceState`, which the test's idling does not wait for, so a
+     * slow machine can still be loading one when the next line asserts it.
+     */
+    private fun waitForImage(description: String) {
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -169,7 +177,7 @@ class SmartExtractPageImagesScreenTest {
         // The card names page 2, so a figure can be cut from it: the crop screen shows the page with its box.
         composeRule.onNodeWithText("Add figure").performClick()
         composeRule.onNodeWithText("Figure from page 2").assertExists()
-        composeRule.onNodeWithContentDescription("Page 2 of the PDF").assertExists()
+        waitForImage("Page 2 of the PDF")
         composeRule.onNodeWithContentDescription("Part of the page to cut out").assertExists()
         composeRule.onNodeWithText("On the front").assertExists()
         composeRule.onNodeWithText("On the back").performClick()
@@ -178,7 +186,7 @@ class SmartExtractPageImagesScreenTest {
         // The crop is on the card, shown as it will be saved, on the side that was chosen.
         composeRule.onNodeWithText("Figure from page 2").assertDoesNotExist()
         composeRule.onNodeWithText("Figure on the back").assertExists()
-        composeRule.onNodeWithContentDescription("Figure cut from page 2").assertExists()
+        waitForImage("Figure cut from page 2")
         assertEquals(com.yahyafati.mnemo.core.model.FigureSide.Back, viewModel.uiState.value.queue.single().figure?.side)
         composeRule.onNodeWithText("Add figure").assertDoesNotExist()
 
