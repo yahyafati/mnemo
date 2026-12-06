@@ -87,7 +87,6 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_next
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_previous
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_title
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_unavailable
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -181,7 +180,7 @@ private fun PageThumbnail(
     val loader = LocalMediaImageLoader.current
     val focusManager = LocalFocusManager.current
     val picture by produceState<Thumbnail>(Thumbnail.Loading, page, pageFiles, loader) {
-        value = withContext(Dispatchers.IO) { pageFiles.thumbnail(page)?.let { loader.loadFile(it) } }?.let(Thumbnail::Loaded) ?: Thumbnail.Blank
+        value = withContext(loader.loadingContext) { pageFiles.thumbnail(page)?.let { loader.loadFile(it) } }?.let(Thumbnail::Loaded) ?: Thumbnail.Blank
     }
     val label = stringResource(if (picture == Thumbnail.Blank) Res.string.feature_create_pdf_grid_page_blank else Res.string.feature_create_pdf_grid_page, page)
     Surface(
@@ -277,7 +276,7 @@ internal fun PdfPageViewerContent(
     val loader = LocalMediaImageLoader.current
     val picture by produceState<ImageBitmap?>(null, page, pageFiles, loader) {
         value = null
-        value = withContext(Dispatchers.IO) { pageFiles.page(page)?.let { loader.loadFile(it) } }
+        value = withContext(loader.loadingContext) { pageFiles.page(page)?.let { loader.loadFile(it) } }
     }
     val loaded = picture
     val zoom = remember(page) { ZoomState() }
