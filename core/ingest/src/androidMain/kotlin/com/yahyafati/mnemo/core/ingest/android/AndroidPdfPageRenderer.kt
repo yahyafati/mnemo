@@ -20,8 +20,10 @@ import java.io.File
 import java.io.IOException
 
 /**
- * [PdfPageRenderer] on the platform's `PdfRenderer` (PDFium), which reads every codec scans use (CCITT, JBIG2,
- * JPEG 2000). It needs a seekable file, which is why a picked PDF is copied into the cache when it is opened.
+ * [PdfPageRenderer] on the platform's `PdfRenderer` (PDFium), which reads the codecs scans use (CCITT, JBIG2,
+ * JPEG 2000), except MMR-coded JBIG2: API 29 and 35 draw nothing of it, and the blank-page rule reports the page
+ * (ADR 0014, "As built (P3 on a device)"). It needs a seekable file, which is why a picked PDF is copied into the cache
+ * when it is opened.
  */
 class AndroidPdfPageRenderer : PdfPageRenderer {
     override fun render(file: File, page: Int, longEdge: Int): RenderedPage =

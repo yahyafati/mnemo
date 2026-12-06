@@ -78,13 +78,16 @@ class PdfBoxPageRendererTest {
     @Test
     fun eachScanEncodingRendersAndTheJbig2PageIsNotWhite() {
         val ccitt = decode(renderer.render(fixture("scanned-ccitt.pdf"), 1, 1000))
-        val jbig2Page = renderer.render(fixture("scanned-jbig2.pdf"), 1, 1000)
-        assertFalse(jbig2Page.blank, "jbig2-imageio is on the classpath, so the page shows its text")
-        val jbig2 = decode(jbig2Page)
-        // The same scan in two encodings darkens about the same amount of the page.
-        val a = dark(ccitt).toDouble()
-        val b = dark(jbig2).toDouble()
-        assertTrue(a > 1000 && Math.abs(a - b) / a < 0.1, "ccitt $a, jbig2 $b")
+        // Both JBIG2 codings: arithmetic (what jbig2enc writes) and MMR, which jbig2-imageio reads too.
+        for (name in listOf("scanned-jbig2.pdf", "scanned-jbig2-mmr.pdf")) {
+            val jbig2Page = renderer.render(fixture(name), 1, 1000)
+            assertFalse(jbig2Page.blank, "jbig2-imageio is on the classpath, so $name shows its text")
+            val jbig2 = decode(jbig2Page)
+            // The same scan in two encodings darkens about the same amount of the page.
+            val a = dark(ccitt).toDouble()
+            val b = dark(jbig2).toDouble()
+            assertTrue(a > 1000 && Math.abs(a - b) / a < 0.1, "ccitt $a, $name $b")
+        }
     }
 
     @Test
