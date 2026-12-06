@@ -54,4 +54,14 @@ class MarkdownHtmlTest {
             MarkdownHtml.render("![a cell](media:1) ![gone](media:2) \\(x < 1\\) $\$y$$ [sound:hi.mp3]", options),
         )
     }
+
+    @Test
+    fun dollarMathIsWrittenWithMathJaxDelimiters() {
+        // KaTeX's auto-render and Anki's MathJax are given only `\(…\)` and `\[…\]`, so a `$` left in the HTML is
+        // always shown as a dollar: an escaped one, and a price.
+        assertEquals(
+            "\\(x^2\\) costs \$5 and \$10, \$y\$",
+            MarkdownHtml.render("\$x^2\$ costs \$5 and \$10, \\\$y\\\$", anki),
+        )
+    }
 }

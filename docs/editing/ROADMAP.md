@@ -248,6 +248,14 @@ full screen" accessibility action on the card. Tests: `FormulaViewerTest`, `Form
 Android device check), Anki import of a card with prices still shows the prices, and the audit result is noted in
 ADR 0016.
 
+**Status (2026-12-06):** built; open: the check on a real phone and the owner's audit of real collections (`qa.md`
+§1.6). As built (ADR 0016 "As built (E4)"): Pandoc's rule in `Markdown.dollarMathAt` (only the first `$` after the
+opener can close it), `MATH_HINT` matches `$`, `AnkiHtml.escapeInline` escapes every `$`, and
+`Markdown.parse(text, dollarMath = false)` reads text as 1.1.0 did for the audit: `DollarMathAuditTest` (the Anki
+fixtures have no `$`, nothing changes) and `DollarMathAudit` (`:core:data` `desktopTest`, `MNEMO_DOLLAR_AUDIT` = a data
+folder, `mnemo.db` or backup `.zip`). New desktop screenshot `card_math_dollar_light`; the editor's hint names `$math$`
+and `\$`.
+
 ---
 
 ## E5: Spike: a third-party rich text editor (time-boxed, two days)

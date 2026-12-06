@@ -352,7 +352,8 @@ object AnkiHtml {
                     opens || closes
                 }
                 '~' -> next == '~' || prev == '~'
-                '$' -> next == '$' || prev == '$'
+                // Anki shows a `$` as a dollar, and Mnemo reads `$…$` as math (ADR 0016): every one is escaped.
+                '$' -> true
                 '[' -> WOULD_LINK.containsMatchIn(text.substring(i)) || text.startsWith("[sound:", i)
                 '!' -> next == '[' && WOULD_LINK.containsMatchIn(text.substring(i + 1))
                 else -> false

@@ -286,3 +286,43 @@ The formula viewer is built on both platforms; the check on a real phone is the 
   nothing when every formula fits, the accessibility action); `KatexFormulaViewerTest` (`app/src/androidTest`: the card
   reports its long formulas and their TeX, its buttons open them; the viewer's page takes the formula's size, fits and
   zooms it), on the API 35 and API 29 emulators.
+
+## As built (E4)
+
+`$…$` is math on both platforms; the check on a real phone and the audit of the owner's collections are the owner's
+(`qa.md` §1.6).
+
+- **The rule** (`Markdown.dollarMathAt`, `:core:model/markdown`), Pandoc's: after `\(`, `\[` and `$$` are tried, a `$`
+  followed by a non-space opens an inline formula, and **only the first** unescaped `$` after it can close it: if that
+  one follows a space (a newline included) or is followed by a digit, the opening `$` is text and the scan moves on.
+  So "costs $5, see $x$" is text then `x`, not the formula `5, see $x`; "$5 and $10", "$5-$10" and "$5⏎$10" stay text.
+  Any backslash pair inside is skipped, so `\$` never closes a formula and `$a\\$` does. An unclosed `$$` is two
+  literal dollars (its second `$` doesn't open an inline formula). Code spans and fenced blocks keep their dollars
+  (`MarkdownTest`: `dollarMath`, `pricesStayText`, `dollarMathInContext`). `MATH_HINT` matches a single `$`, so
+  `containsMath` sends a `$x$`-only card to the math renderer (and a card with a price to the parser, which is cheap).
+- **Rendering needed no change:** a `$…$` is an `Inline.Math` like `\(…\)`, so the desktop draws it with JLaTeXMath and
+  `MarkdownHtml` writes it as `\(…\)` for KaTeX and for Anki export. KaTeX's auto-render delimiters stay `\(` and `\[`:
+  a `$` left in the HTML (a price, an escaped `\$`) is always shown as a dollar (`MarkdownHtmlTest`). `plainText` keeps
+  the TeX source, as for `\(…\)`.
+- **Anki:** `AnkiHtml.escapeInline` escapes every `$` on import (Anki shows them as dollars), so an imported price stays
+  a price; Anki's `[$]…[/$]`, `[$$]…[/$$]` and `[latex]$…$[/latex]` still become `\(…\)` / `\[…\]` first, and code keeps
+  its dollars. Export needs nothing: `\$` is a `$` in the text. `AnkiHtmlTest.dollarsStayDollars` and the round trip
+  of `\$` pin it. A package Mnemo exported keeps its Markdown in the note's `data` and reimports it as it was, so it
+  behaves like a note already in the collection.
+- **The audit.** `Markdown.parse(text, dollarMath = false)` reads text as 1.1.0 did; a note "changes" when the two
+  parses differ.
+  - **Anki fixtures** (`DollarMathAuditTest`, `:core:anki`): none of the four packages' fields has a `$` outside Anki's
+    LaTeX tags, so nothing changes. The fixtures were written for structure, not prices, so this says little about
+    real decks.
+  - **A real collection:** `DollarMathAudit` (`:core:data` `desktopTest`, skipped unless `MNEMO_DOLLAR_AUDIT` names a
+    data folder, a `mnemo.db` or a backup `.zip`) copies the database to a temporary folder, reads the notes with
+    plain SQL (never Room, whose start-up writes) and lists each note whose rendering changes with the TeX that is now
+    math. Tried on the backup and database fixtures (one note each, no dollar) and on a copy edited to hold a price
+    (not listed) and two formulas (listed). **The owner's collections are not audited yet**; their counts go in
+    `qa.md`, and a high count reopens the migration row of the decision table.
+- **Help text:** the editor's Markdown hint names `$math$` and `\$` for a dollar sign (`feature_create_markdown_hint`,
+  shown under Back except on multiple-choice notes, so no screenshot changed). ADR 0004's list of math delimiters
+  names `$…$`. The user help and the changelog are E8.
+- **Tests:** `card_math_dollar_light` (`DesktopCardScreenshotTest`, new: `$…$` typeset beside prices and an escaped
+  `\$x\$`). No Android test is new: the Android path is the shared parser and `MarkdownHtml`, both tested on the JVM;
+  the phone check is in `qa.md`.

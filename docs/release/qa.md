@@ -105,7 +105,7 @@ Do this on **Pixel Launcher and Samsung One UI**, both light and dark, and on th
 - [ ] Android 12+ splash: no double splash, no flash of the wrong theme (start the app with the system
       in dark mode while the app is set to light, and the reverse).
 
-### 1.6 Card math on a phone (editing roadmap E0–E3, ADR 0016)
+### 1.6 Card math on a phone (editing roadmap E0–E4, ADR 0016)
 
 The samples are `MathSamples` (`core/ui/src/commonTest/.../card/samples/MathSamples.kt`). Make one Basic note per
 sample with the sample's text on both sides (each formula appears in a sentence and again as the card's last line),
@@ -127,6 +127,16 @@ then study them on a phone of normal width (debug or release).
       (`KatexHeightTest`, `KatexSwipeTest`, both pass since E2; `KatexFormulaViewerTest`, since E3). For the
       sideways drag on a real phone, also use the `wide_inline` sample: `long_inline` wraps on Android, so it has
       nothing to scroll.
+- [ ] **`$…$` math (E4):** a Basic note with the front `Solve $x^2 = 4$ for $x > 0$.` and the back
+      `$x = 2$. A ticket costs $5 and a book $10 ($5-$10); \$x\$ is text.` (the desktop's
+      `card_math_dollar_light` screenshot is the same card). On the phone, in the editor's preview and while studying,
+      `x^2 = 4`, `x > 0` and `x = 2` are typeset, and the prices and `$x$` show as text with their dollar signs. Import
+      an Anki deck with prices in it (a field such as `Costs $5 and $10`): they still show as prices.
+- [ ] **`$` audit of your collection (E4, owner):** before the release, run the audit on your real collections (a
+      backup `.zip` from the phone, and the desktop's data folder) and record the counts below. Each listed note now
+      renders a `$…$` as math; a high count reopens the migration question in ADR 0016:
+      `MNEMO_DOLLAR_AUDIT=<folder, mnemo.db or backup .zip> ./gradlew :core:data:desktopTest --tests "*DollarMathAudit*" --rerun`
+      (report in `core/data/build/reports/dollar-audit.txt`).
 
 ## 2. Providers and Smart Extract (Phases 3–4)
 

@@ -21,7 +21,7 @@
 
 ### Math
 
-- Only cards that contain math (`\(…\)`, `\[…\]`, `$$…$$`) use a WebView, with KaTeX bundled in
+- Only cards that contain math (`\(…\)`, `\[…\]`, `$$…$$`, and `$…$` since ADR 0016) use a WebView, with KaTeX bundled in
   `:core:ui` assets (offline). The same Markdown AST renders to HTML (`MarkdownHtml`, in
   `:core:model`), themed from the Compose color scheme.
 - The WebView serves everything through `WebViewAssetLoader` (KaTeX, fonts, media), blocks
