@@ -26,6 +26,13 @@ data class CardHtmlStyle(
  *
  * For cloze cards the question is rendered twice, hidden and revealed, and the renderer toggles
  * between them with a class on `<body>`, so revealing doesn't reload the page.
+ *
+ * The page reports the height of `#content`, which becomes the view's height, so `#content` must hold all that is
+ * drawn and no more (editing roadmap E1, ADR 0016): it is a block formatting context (`flow-root`), so no margin
+ * collapses out of it, its last block has no bottom margin, its bottom padding leaves room for ink KaTeX draws a
+ * little below a formula's box (an `\underbrace` label), and `overflow-y: clip` keeps KaTeX's invisible positioning
+ * boxes from making the page taller than its view, where it would scroll by a few pixels. `KatexHeightTest`
+ * (`app/src/androidTest`) checks all three on a device.
  */
 object CardHtml {
     const val ORIGIN = "https://appassets.androidplatform.net"
@@ -64,6 +71,8 @@ object CardHtml {
             @font-face { font-family: HankenGrotesk; src: url('$FONTS/hanken_grotesk.ttf'); }
             @font-face { font-family: JetBrainsMono; src: url('$FONTS/jetbrains_mono.ttf'); }
             html, body { margin: 0; padding: 0; background: transparent; }
+            #content { display: flow-root; padding-bottom: 4px; overflow-y: clip; }
+            #content > :last-child, .when-hidden > :last-child, .when-revealed > :last-child { margin-bottom: 0; }
             body { color: ${style.text}; font-family: $font; font-size: ${style.fontSizePx}px;
                    line-height: ${style.lineHeightPx}px; overflow-wrap: anywhere; }
             body > *:first-child, .when-hidden > *:first-child, .when-revealed > *:first-child { margin-top: 0; }

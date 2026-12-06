@@ -24,6 +24,7 @@ import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
 import com.yahyafati.mnemo.core.model.MediaRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import com.yahyafati.mnemo.core.ui.resources.Res
 import com.yahyafati.mnemo.core.ui.resources.core_ui_image_unavailable
 import org.jetbrains.compose.resources.stringResource
@@ -41,6 +42,13 @@ interface MediaImageLoader {
      * [load]; null if it is missing or can't be decoded. Blocking. A loader that can't read files says so with null.
      */
     fun loadFile(file: java.io.File): ImageBitmap? = null
+
+    /**
+     * Where the blocking [load] and [loadFile] are called from a composable (`withContext(loader.loadingContext)`):
+     * [Dispatchers.IO]. A test's loader that answers at once can say [kotlin.coroutines.EmptyCoroutineContext], so the
+     * picture is there when Compose is idle (a hop to another dispatcher is work its idling doesn't wait for).
+     */
+    val loadingContext: CoroutineContext get() = Dispatchers.IO
 
     companion object {
         /** Loads nothing: previews, tests, and a platform that has not provided a loader. */
@@ -66,7 +74,7 @@ fun MediaImage(src: String, alt: String, modifier: Modifier = Modifier) {
         value = if (hash == null) {
             ImageState.Missing
         } else {
-            withContext(Dispatchers.IO) { loader.load(hash) }?.let(ImageState::Loaded) ?: ImageState.Missing
+            withContext(loader.loadingContext) { loader.load(hash) }?.let(ImageState::Loaded) ?: ImageState.Missing
         }
     }
     ImageContent(state, alt, modifier, MAX_HEIGHT)
@@ -80,7 +88,7 @@ fun MediaImage(src: String, alt: String, modifier: Modifier = Modifier) {
 fun MediaFileImage(file: java.io.File, alt: String, modifier: Modifier = Modifier, maxHeight: Dp = MAX_HEIGHT) {
     val loader = LocalMediaImageLoader.current
     val state by produceState<ImageState>(ImageState.Loading, file, loader) {
-        value = withContext(Dispatchers.IO) { loader.loadFile(file) }?.let(ImageState::Loaded) ?: ImageState.Missing
+        value = withContext(loader.loadingContext) { loader.loadFile(file) }?.let(ImageState::Loaded) ?: ImageState.Missing
     }
     ImageContent(state, alt, modifier, maxHeight)
 }

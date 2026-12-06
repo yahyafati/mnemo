@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.coroutines.EmptyCoroutineContext
 import com.yahyafati.mnemo.core.data.repository.PageImages
 import com.yahyafati.mnemo.core.model.SourcePart
 import com.yahyafati.mnemo.core.ui.card.LocalMediaImageLoader
@@ -261,6 +262,9 @@ class CreateScreenshotTest {
             override suspend fun page(page: Int) = java.io.File("p$page.jpg")
         }
         val loader = object : MediaImageLoader {
+            // Decoded in place, so the pictures are in before the screenshot is taken.
+            override val loadingContext = EmptyCoroutineContext
+
             override fun load(hash: String): ImageBitmap? = null
 
             override fun loadFile(file: java.io.File): ImageBitmap {
@@ -316,6 +320,9 @@ class CreateScreenshotTest {
     private fun FigureQueue(dark: Boolean) {
         val pages = PageImages(PdfHandle("pdf", PdfInfo(12, "Cell biology slides")), PdfQuality.Standard, listOf(2, 3, 4))
         val loader = object : MediaImageLoader {
+            // Decoded in place, so the pictures are in before the screenshot is taken.
+            override val loadingContext = EmptyCoroutineContext
+
             override fun load(hash: String): ImageBitmap? = null
 
             override fun loadFile(file: java.io.File): ImageBitmap = diagram(300, 190)
@@ -372,6 +379,9 @@ class CreateScreenshotTest {
             override suspend fun page(page: Int) = java.io.File("p$page.jpg")
         }
         val loader = object : MediaImageLoader {
+            // Decoded in place, so the pictures are in before the screenshot is taken.
+            override val loadingContext = EmptyCoroutineContext
+
             override fun load(hash: String): ImageBitmap? = null
 
             override fun loadFile(file: java.io.File): ImageBitmap {

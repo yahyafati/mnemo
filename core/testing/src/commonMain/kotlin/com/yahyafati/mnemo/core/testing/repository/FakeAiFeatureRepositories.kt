@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.transformWhile
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * [CardGenerationRepository] that answers each request with [respond]. By default a request
@@ -189,8 +190,11 @@ class FakeSourceRepository : SourceRepository {
         closedPdfs += handle
     }
 
-    /** Every page asked for as `(handle, page, quality)`; `quality` is null for a thumbnail. */
-    val renderedPages = mutableListOf<Triple<PdfHandle, Int, PdfQuality?>>()
+    /**
+     * Every page asked for as `(handle, page, quality)`; `quality` is null for a thumbnail. Thread-safe: the page grid
+     * renders several pages at once on `Dispatchers.IO`, and a plain list lost adds or threw while two raced.
+     */
+    val renderedPages: MutableList<Triple<PdfHandle, Int, PdfQuality?>> = CopyOnWriteArrayList()
 
     /** What a page renders to: by default a failure, as no file exists. */
     var pdfPage: (PdfHandle, Int) -> PdfPageResult = { _, _ -> PdfPageResult.Failure(SourceProblem.FileUnavailable) }
@@ -205,8 +209,8 @@ class FakeSourceRepository : SourceRepository {
         return pdfPage(handle, page)
     }
 
-    /** Every crop asked for as `(handle, page, region)`. */
-    val croppedPages = mutableListOf<Triple<PdfHandle, Int, PageRegion>>()
+    /** Every crop asked for as `(handle, page, region)`. Thread-safe, as [renderedPages]. */
+    val croppedPages: MutableList<Triple<PdfHandle, Int, PageRegion>> = CopyOnWriteArrayList()
 
     /** What a crop comes out as: by default a failure, as no file exists. */
     var pdfCrop: (PdfHandle, Int, PageRegion) -> PdfPageResult = { _, _, _ -> PdfPageResult.Failure(SourceProblem.FileUnavailable) }

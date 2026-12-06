@@ -83,7 +83,6 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_figure_save
 import com.yahyafati.mnemo.feature.create.resources.feature_create_figure_title
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_close
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_view_unavailable
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.hypot
@@ -111,7 +110,7 @@ internal fun FigureCropperContent(edit: FigureEdit, pageFiles: PdfPageFiles, onA
     val loader = LocalMediaImageLoader.current
     val picture by produceState<ImageBitmap?>(null, edit.page, pageFiles, loader) {
         value = null
-        value = withContext(Dispatchers.IO) { pageFiles.page(edit.page)?.let { loader.loadFile(it) } }
+        value = withContext(loader.loadingContext) { pageFiles.page(edit.page)?.let { loader.loadFile(it) } }
     }
     var region by remember(edit.cardId, edit.page) { mutableStateOf(edit.region) }
     var side by remember(edit.cardId) { mutableStateOf(edit.side) }

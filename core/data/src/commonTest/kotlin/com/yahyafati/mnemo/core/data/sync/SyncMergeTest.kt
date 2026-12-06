@@ -25,6 +25,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The merge, one scenario at a time (ADR 0013 S3): devices with their own database and clock, one shared
@@ -280,7 +281,7 @@ class SyncMergeTest : PlatformTest() {
     }
 
     @Test
-    fun twelveThousandCardsImportedOnOneDeviceReachTheOther() = runTest {
+    fun twelveThousandCardsImportedOnOneDeviceReachTheOther() = runTest(timeout = 5.minutes) { // on a slow CI runner under Robolectric it took longer than the default 60 s
         val a = device("A")
         val b = device("B")
         val deck = a.deck("Big")
