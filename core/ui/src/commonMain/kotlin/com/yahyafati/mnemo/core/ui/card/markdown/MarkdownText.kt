@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Constraints
@@ -82,7 +83,12 @@ import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
 import com.yahyafati.mnemo.core.model.markdown.Markdown
 import com.yahyafati.mnemo.core.model.markdown.Markdown.Block
 import com.yahyafati.mnemo.core.model.markdown.Markdown.Inline
+import com.yahyafati.mnemo.core.ui.card.Formula
+import com.yahyafati.mnemo.core.ui.card.FormulaButton
+import com.yahyafati.mnemo.core.ui.card.LocalLongFormulas
+import com.yahyafati.mnemo.core.ui.card.LongFormulas
 import com.yahyafati.mnemo.core.ui.card.MediaImage
+import com.yahyafati.mnemo.core.ui.card.longFormulas
 import com.yahyafati.mnemo.core.ui.card.swipeExclusion
 import com.yahyafati.mnemo.core.ui.card.audio.LocalCardAudio
 import com.yahyafati.mnemo.core.ui.resources.Res
@@ -371,6 +377,10 @@ private val FADE_EDGE = 24.dp
 /**
  * A formula on a line of its own, centered, scrolling sideways if it is wider than the card: display math, or an
  * inline formula ([display] false, drawn at the text's size) too wide for its line.
+ *
+ * On a card with a formula viewer ([LocalLongFormulas]), one that scrolls or is taller than [LongFormulas.TALL] is
+ * long (editing roadmap E3, ADR 0016): it registers, and a [FormulaButton] at its end shows it full screen. The button
+ * is outside the scroller, so it stays put while the formula scrolls, and takes no height of its own.
  */
 @Composable
 private fun DisplayMath(tex: String, display: Boolean, math: MathContext, style: TextStyle, color: Color, spans: MarkdownSpans) {
@@ -380,13 +390,27 @@ private fun DisplayMath(tex: String, display: Boolean, math: MathContext, style:
         return
     }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxWidth().sidewaysScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-        Image(
-            bitmap = image.bitmap,
-            contentDescription = tex,
-            modifier = Modifier.size(with(density) { image.widthPx.toDp() }, with(density) { image.heightPx.toDp() }),
-        )
+    val scroll = rememberScrollState()
+    val viewer = LocalLongFormulas.current != null
+    val long = viewer && (scroll.maxValue > 0 || image.heightPx > with(density) { LongFormulas.TALL.toPx() })
+    val formula = remember(tex, display) { Formula(tex, display) }
+    val registered = remember(formula, long) { if (long) listOf(LongFormulas.Placed(formula)) else emptyList() }
+    Row(Modifier.fillMaxWidth().longFormulas(registered)) {
+        Box(Modifier.weight(1f).sidewaysScroll(scroll), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = image.bitmap,
+                contentDescription = tex,
+                modifier = Modifier.size(with(density) { image.widthPx.toDp() }, with(density) { image.heightPx.toDp() }),
+            )
+        }
+        if (long) FormulaButton(formula, Modifier.padding(start = 4.dp).withoutHeight())
     }
+}
+
+/** Lays this element out as tall as nothing: it hangs below the top of its row instead of making the row taller. */
+private fun Modifier.withoutHeight() = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(placeable.width, 0) { placeable.place(0, 0) }
 }
 
 /**

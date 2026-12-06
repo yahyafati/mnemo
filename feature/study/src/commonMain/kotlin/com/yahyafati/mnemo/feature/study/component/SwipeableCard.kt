@@ -19,7 +19,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.yahyafati.mnemo.core.ui.card.LocalLongFormulas
 import com.yahyafati.mnemo.core.ui.card.LocalSwipeExclusions
+import com.yahyafati.mnemo.core.ui.card.LongFormulas
 import com.yahyafati.mnemo.core.ui.card.SwipeExclusions
 import com.yahyafati.mnemo.core.ui.card.horizontalSwipe
 import com.yahyafati.mnemo.feature.study.resources.Res
@@ -40,7 +42,8 @@ import org.jetbrains.compose.resources.stringResource
  * registers with [LocalSwipeExclusions]) is left to that content: it scrolls, and the card stays (editing roadmap E2).
  *
  * Swiping isn't available to screen readers, so the same two answers are offered as custom
- * accessibility actions.
+ * accessibility actions, after [accessibilityActions] (the card's own: showing a long formula). The card provides
+ * [longFormulas] to its content ([LocalLongFormulas], editing roadmap E3).
  */
 @Composable
 internal fun SwipeableCard(
@@ -48,6 +51,8 @@ internal fun SwipeableCard(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
     modifier: Modifier = Modifier,
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    longFormulas: LongFormulas? = null,
     content: @Composable BoxScope.(swipeFraction: () -> Float) -> Unit,
 ) {
     val offset = remember { Animatable(0f) }
@@ -62,12 +67,15 @@ internal fun SwipeableCard(
     Box(
         modifier = modifier
             .semantics {
-                if (enabled) {
-                    customActions = listOf(
+                val swipes = if (enabled) {
+                    listOf(
                         CustomAccessibilityAction(againLabel) { left(); true },
                         CustomAccessibilityAction(goodLabel) { right(); true },
                     )
+                } else {
+                    emptyList()
                 }
+                if (accessibilityActions.isNotEmpty() || swipes.isNotEmpty()) customActions = accessibilityActions + swipes
             }
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             .graphicsLayer {
@@ -98,7 +106,7 @@ internal fun SwipeableCard(
                 scope.launch { offset.snapTo(offset.value + dragAmount) }
             },
     ) {
-        CompositionLocalProvider(LocalSwipeExclusions provides exclusions) {
+        CompositionLocalProvider(LocalSwipeExclusions provides exclusions, LocalLongFormulas provides longFormulas) {
             content { (offset.value / width).coerceIn(-1f, 1f) }
         }
     }

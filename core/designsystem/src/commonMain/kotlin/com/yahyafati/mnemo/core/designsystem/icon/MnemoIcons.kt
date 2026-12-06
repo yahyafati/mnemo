@@ -46,6 +46,10 @@ import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -154,6 +158,12 @@ object MnemoIcons {
     val TouchApp: ImageVector = Icons.Outlined.TouchApp
     val Tune: ImageVector = Icons.Outlined.Tune
     val Undo: ImageVector = Icons.AutoMirrored.Outlined.Undo
+
+    // The formula viewer (editing roadmap E3)
+    val FitScreen: ImageVector = Icons.Outlined.FitScreen
+    val OpenInFull: ImageVector = Icons.Outlined.OpenInFull
+    val ZoomIn: ImageVector = Icons.Outlined.ZoomIn
+    val ZoomOut: ImageVector = Icons.Outlined.ZoomOut
 
     // Data: import, export, backup, browse
     val Backup: ImageVector = Icons.Outlined.Backup

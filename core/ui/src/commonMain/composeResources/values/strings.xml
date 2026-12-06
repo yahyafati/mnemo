@@ -15,6 +15,14 @@
     <string name="core_ui_card_choice_correct">%1$s, correct answer</string>
     <string name="core_ui_card_choice_wrong">%1$s, your answer, wrong</string>
     <string name="core_ui_card_choices">Options</string>
+    <string name="core_ui_formula_open">Show formula full screen</string>
+    <string name="core_ui_formula_title">Formula</string>
+    <string name="core_ui_formula_close">Close</string>
+    <string name="core_ui_formula_zoom_in">Zoom in</string>
+    <string name="core_ui_formula_zoom_out">Zoom out</string>
+    <string name="core_ui_formula_fit">Fit to window</string>
+    <string name="core_ui_formula_keys">+ and − zoom, 0 fits, the arrow keys move, Esc closes</string>
+    <string name="core_ui_formula_gestures">Pinch to zoom, drag to move, double-tap to fit</string>
 
     <string name="core_ui_deck_new_title">New deck</string>
     <string name="core_ui_deck_edit_title">Edit deck</string>

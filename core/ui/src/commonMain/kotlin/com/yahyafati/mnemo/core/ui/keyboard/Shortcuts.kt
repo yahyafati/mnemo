@@ -35,6 +35,9 @@ object Shortcuts {
     val Undo = Shortcut(Key.Z, primary = true)
     val EditNote = Shortcut(char = 'e')
 
+    /** Shows the card's first formula that doesn't fit full screen (editing roadmap E3). */
+    val OpenFormula = Shortcut(char = 'f')
+
     // Editing
     val Save = Shortcut(Key.Enter, primary = true)
     val Cloze = Shortcut(Key.C, primary = true, shift = true)
