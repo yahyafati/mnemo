@@ -117,9 +117,16 @@ then study them on a phone of normal width (debug or release).
 - [ ] **Sideways drag (problem 3):** drag sideways on the long display formula and on the long inline formula.
       Today the card swipes (E0, emulator). After E2 the formula scrolls and the card stays; a drag on the text still
       swipes, and the card scrolls vertically from anywhere.
+- [ ] **Formula viewer (E3):** on the `long_display`, `wide_inline` and `pmatrix` cards, while studying: each
+      long formula (`long_display`, `wide_inline`; the matrix fits) has a small expand button at its end that opens it
+      full screen without flipping the card; a tap on the formula still flips the card. In the viewer the formula
+      starts fitted to the screen and stays sharp when zoomed; pinch zooms, a drag moves it, a double tap fits it
+      again, the − / fit / + buttons work, Back closes it. Turn the phone while it is open: it stays open. With
+      TalkBack, the card's actions include "Show formula full screen".
 - [ ] The device tests: `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.yahyafati.mnemo.card`
-      (`KatexHeightTest`, `KatexSwipeTest`; both pass since E2). For the sideways drag on a real phone, also use the
-      `wide_inline` sample: `long_inline` wraps on Android, so it has nothing to scroll.
+      (`KatexHeightTest`, `KatexSwipeTest`, both pass since E2; `KatexFormulaViewerTest`, since E3). For the
+      sideways drag on a real phone, also use the `wide_inline` sample: `long_inline` wraps on Android, so it has
+      nothing to scroll.
 
 ## 2. Providers and Smart Extract (Phases 3–4)
 
@@ -279,6 +286,8 @@ Build = `versionName (versionCode)` and how it was installed.
 | 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: display formula scrolled 448 px, wide inline 159 px, card 0 dp, no flip; a drag on the text moved the card 212 dp; a drag down from a formula scrolled the face 250 dp |
 | 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: as on API 35 (452 px, 163 px) |
 | 1.6 Math samples, height and width (`KatexHeightTest`) | Emulators Pixel Fold API 35, Pixel 6 API 29 | 15, 10 | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: with `wide_inline`, no page wider than its column (the answer's `\underbrace` sample 2 px), nothing cut |
+| 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: the card reports the long display and wide inline formulas (twice each, not the matrix) with their TeX and puts four buttons; a button opens its formula; the viewer's page is 1,322 × 71 dp, the fitted formula spans the window, 4× zoom draws it sharp (ink 54 → 198 px high) |
+| 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: as on API 35 (a 1,332 × 71 dp page); `KatexHeightTest` and `KatexSwipeTest` still pass with E3 on both emulators |
 | 1.6 Math samples on a real phone (owner) | | | | | |
 | 2 Test connection, hosted | | | | | |
 | 2 Test connection, local | | | | | |

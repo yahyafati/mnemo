@@ -28,6 +28,7 @@ import com.yahyafati.mnemo.shell.resources.shortcuts_back
 import com.yahyafati.mnemo.shell.resources.shortcuts_close
 import com.yahyafati.mnemo.shell.resources.shortcuts_cloze
 import com.yahyafati.mnemo.shell.resources.shortcuts_edit_note
+import com.yahyafati.mnemo.shell.resources.shortcuts_open_formula
 import com.yahyafati.mnemo.shell.resources.shortcuts_find
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_anywhere
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_editing
@@ -82,6 +83,7 @@ private val shortcutGroups: List<ShortcutGroup> = listOf(
             ShortcutRow(Res.string.shortcuts_rate, listOf("1–${Shortcuts.Answers.size}")),
             ShortcutRow(Res.string.shortcuts_undo, listOf(Shortcuts.Undo.label())),
             ShortcutRow(Res.string.shortcuts_edit_note, listOf(Shortcuts.EditNote.label())),
+            ShortcutRow(Res.string.shortcuts_open_formula, listOf(Shortcuts.OpenFormula.label())),
         ),
     ),
     ShortcutGroup(

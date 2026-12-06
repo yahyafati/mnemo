@@ -80,4 +80,5 @@
     <string name="feature_study_ai_problem_empty">The rewrite left a side empty.</string>
     <string name="feature_study_ai_problem_cloze">The rewrite changed the cloze numbers, which would reset this note's cards. Try again or edit the note yourself.</string>
     <string name="feature_study_ai_disclosure">this card's front and back</string>
+    <string name="feature_study_open_formula">Show formula full screen</string>
 </resources>

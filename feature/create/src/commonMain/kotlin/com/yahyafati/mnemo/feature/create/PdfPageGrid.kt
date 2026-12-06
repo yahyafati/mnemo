@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -42,18 +40,14 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -69,6 +63,8 @@ import com.yahyafati.mnemo.core.designsystem.platform.LocalPlatformCapabilities
 import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
 import com.yahyafati.mnemo.core.model.PageImageBatches
 import com.yahyafati.mnemo.core.ui.card.LocalMediaImageLoader
+import com.yahyafati.mnemo.core.ui.zoom.ZoomState
+import com.yahyafati.mnemo.core.ui.zoom.zoomGestures
 import com.yahyafati.mnemo.feature.create.resources.Res
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_grid_clear
 import com.yahyafati.mnemo.feature.create.resources.feature_create_pdf_grid_keys
@@ -289,14 +285,11 @@ internal fun PdfPageViewerContent(
             .fillMaxSize()
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val pan = event.key.pan()
+                // + / − / 0 and Shift + arrows (when zoomed in) are the zoom's; ← and → turn the page.
+                if (zoom.onKey(event)) return@onKeyEvent true
                 when {
-                    event.isShiftPressed && pan != null && zoom.scale > 1f -> zoom.pan(pan)
                     event.key == Key.DirectionLeft && page > 1 -> onAction(SmartExtractAction.OpenPdfPage(page - 1))
                     event.key == Key.DirectionRight && page < pdf.pageCount -> onAction(SmartExtractAction.OpenPdfPage(page + 1))
-                    event.key in ZOOM_IN_KEYS -> zoom.zoom(KEY_ZOOM)
-                    event.key in ZOOM_OUT_KEYS -> zoom.zoom(1f / KEY_ZOOM)
-                    event.key == Key.Zero || event.key == Key.NumPad0 -> zoom.reset()
                     else -> return@onKeyEvent false
                 }
                 true
@@ -351,38 +344,7 @@ internal fun PdfPageViewerContent(
     }
 }
 
-/** How far the large view is zoomed and moved. Hoisted so the keys, the wheel and a pinch all drive the same state; it resets with the page. */
-internal class ZoomState {
-    var scale by mutableFloatStateOf(1f)
-        private set
-    var offset by mutableStateOf(Offset.Zero)
-        private set
-
-    fun zoom(factor: Float) {
-        scale = (scale * factor).coerceIn(1f, MAX_ZOOM)
-        if (scale == 1f) offset = Offset.Zero
-    }
-
-    fun pan(by: Offset) {
-        if (scale > 1f) offset += by
-    }
-
-    fun reset() {
-        scale = 1f
-        offset = Offset.Zero
-    }
-}
-
-/** The way Shift + an arrow key moves a zoomed page, or null for any other key. */
-private fun Key.pan(): Offset? = when (this) {
-    Key.DirectionLeft -> Offset(KEY_PAN, 0f)
-    Key.DirectionRight -> Offset(-KEY_PAN, 0f)
-    Key.DirectionUp -> Offset(0f, KEY_PAN)
-    Key.DirectionDown -> Offset(0f, -KEY_PAN)
-    else -> null
-}
-
-/** An image the user can zoom (pinch, the wheel or + and -) and move (drag, or Shift + arrows). Never smaller than the window. */
+/** An image the user can zoom (pinch, the wheel or + and -) and move (drag, or Shift + arrows); a double tap fits it again. Never smaller than the window. */
 @Composable
 private fun ZoomableImage(bitmap: ImageBitmap, description: String, zoom: ZoomState) {
     Image(
@@ -391,25 +353,7 @@ private fun ZoomableImage(bitmap: ImageBitmap, description: String, zoom: ZoomSt
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(zoom) {
-                detectTransformGestures { _, pan, factor, _ ->
-                    zoom.zoom(factor)
-                    zoom.pan(pan)
-                }
-            }
-            .pointerInput(zoom) {
-                // The mouse wheel zooms on the desktop, where a pinch is rare.
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Scroll) {
-                            val delta = event.changes.first().scrollDelta.y
-                            if (delta != 0f) zoom.zoom(if (delta < 0) WHEEL_STEP else 1f / WHEEL_STEP)
-                            event.changes.forEach { it.consume() }
-                        }
-                    }
-                }
-            }
+            .zoomGestures(zoom)
             .graphicsLayer {
                 scaleX = zoom.scale
                 scaleY = zoom.scale
@@ -421,9 +365,3 @@ private fun ZoomableImage(bitmap: ImageBitmap, description: String, zoom: ZoomSt
 
 private val GRID_HEIGHT = 340.dp
 private const val THUMBNAIL_RATIO = 0.75f
-private const val MAX_ZOOM = 5f
-private const val WHEEL_STEP = 1.15f
-private const val KEY_ZOOM = 1.25f
-private const val KEY_PAN = 80f
-private val ZOOM_IN_KEYS = setOf(Key.Plus, Key.Equals, Key.NumPadAdd)
-private val ZOOM_OUT_KEYS = setOf(Key.Minus, Key.NumPadSubtract)

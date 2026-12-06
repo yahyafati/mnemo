@@ -234,3 +234,55 @@ Problem 3 is fixed on both platforms; the check on a real phone is the owner's (
   `card_math_samples_long_inline` puts each formula on a scrolling line of its own, faded at the right, with the
   sentence's end (", and the text goes on…") on the line below it; `card_math_samples_wide_inline` is new. The other
   baselines don't change.
+
+## As built (E3)
+
+The formula viewer is built on both platforms; the check on a real phone is the owner's (`qa.md` §1.6).
+
+- **Which formulas are long** (`LongFormulas.kt`, `:core:ui/card`): a formula on a line of its own (display math, or an
+  inline formula E2 put on a scrolling line) that scrolls sideways or is taller than `LongFormulas.TALL` (120 dp, so a
+  three-row matrix isn't). A formula inside a line of text never is: it is never cut, since KaTeX wraps it or E2 gives
+  it a line. `LongFormulas` is the card's registry, provided by the study screen through `LocalLongFormulas` (through
+  `SwipeableCard`, beside the swipe exclusions) and keyed by card; content registers with `Modifier.longFormulas`.
+  The list is snapshot state, written only when it changes (the accessibility action follows it); the places are plain
+  `LayoutCoordinates`, read only to find the first formula in reading order (`first()`). Where no registry is provided
+  (the editor's preview, the browser, the Smart Extract queue) formulas get no button and the page doesn't change, so
+  no existing screenshot changed.
+- **The button** (`FormulaButton`, `MnemoIcons.OpenInFull`, 36 dp, tooltip on the desktop) is at the end of the formula,
+  outside what scrolls. On the desktop `DisplayMath` becomes a row (the scroller, then the button), and the button takes
+  no height of its own, so a one-line formula's row doesn't grow. On Android the page gives a long formula the class
+  `long` (`margin-right: 40px`, the room for the button), and sends `onFormulas` (a second bridge method, so
+  `onScrollers` and the E2 tests are untouched) each one's rectangle, whether it is display math, and its TeX, read from
+  the MathML annotation KaTeX writes beside the formula; the view draws Compose buttons in that room. Not an HTML button:
+  a tap on the page reaches the card's `clickable` and would also flip the card. A tap on the formula itself still flips
+  the card.
+- **The viewer** (`FormulaViewer` / `FormulaViewerContent`, a full-screen dialog): close (Esc, Back), zoom out, fit and
+  zoom in buttons (the route that isn't a gesture), a line naming the keys or the gestures, and the formula drawn at
+  30 sp by `MathRenderer.RenderFormula` (new: one formula alone, as wide as it is), laid out at its own size, made
+  smaller to fit the window if it is larger, centered, then scaled and moved in its drawing layer, so zooming lays out
+  nothing. The gestures (`zoomGestures`: pinch and drag, the wheel, a double tap to fit) are on a box drawn over the
+  formula, so the WebView under it never gets a touch. The keys: + / − / 0, and the arrows move it (with or without
+  Shift; there are no pages to turn). The open formula is `rememberSaveable`, so it stays open when the phone turns.
+  - Desktop: JLaTeXMath paints the picture at twice the size it is shown at, so it stays sharp at 2× and is still clean
+    at the 5× limit.
+  - Android: a WebView of its own (`CardHtml.formula`: `width: max-content`, a 12 px margin for ink outside KaTeX's box)
+    sends its size (`onSize`), which becomes the view's. Tried first on the emulator: a WebView scaled by Compose's
+    `graphicsLayer` draws all of its page even where the view is outside the window (the fitted formula of
+    `long_display` is a 1,322 dp page shown 400 dp wide), and Chromium draws it again at the new scale, so 4× is as
+    sharp as the card. Zooming inside the page (CSS) was the fallback and wasn't needed.
+- **`ZoomState`** moved from `:feature:create` to `:core:ui/zoom`, with the PDF viewer's keys (`onKey`: + / − / 0, Shift +
+  arrows when zoomed in; false for anything else, so the PDF viewer still turns pages with ← and →) and gestures
+  (`zoomGestures`, which also brings the double tap to fit to the PDF page). `PdfPageKeysTest` passes unchanged.
+- **The routes that aren't the button:** `Shortcuts.OpenFormula` (F, a typed character, so ⌘F stays Find and typing an
+  answer doesn't fire it) opens the first long formula of the card; it is in the `?` sheet under Studying. The card's
+  accessibility actions start with "Show formula full screen" while it has a long formula (before the answer shows
+  too), then Again and Good once it is revealed: one `customActions` list on `SwipeableCard`'s node, since a second
+  assignment would replace the first. The study screen takes the focus back when the viewer closes, or its keys would
+  stop working.
+- **Tests:** `FormulaViewerTest` (`:core:ui` `desktopTest`: the buttons, the keys, a double click, Close, the card's
+  buttons only on long formulas and only with a registry; screenshots `formula_viewer_long`, `_zoomed`, `_matrix` and
+  `card_math_formula_buttons`, new); `FormulaViewerStudyTest` (`:feature:study` `desktopTest`: the button opens the
+  viewer without flipping the card, a click on the formula flips it, F opens it and E works after it closes, F does
+  nothing when every formula fits, the accessibility action); `KatexFormulaViewerTest` (`app/src/androidTest`: the card
+  reports its long formulas and their TeX, its buttons open them; the viewer's page takes the formula's size, fits and
+  zooms it), on the API 35 and API 29 emulators.

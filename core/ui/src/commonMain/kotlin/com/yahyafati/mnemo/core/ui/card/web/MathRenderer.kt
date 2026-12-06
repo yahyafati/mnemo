@@ -1,9 +1,13 @@
 package com.yahyafati.mnemo.core.ui.card.web
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
 import com.yahyafati.mnemo.core.ui.card.markdown.ClozeDisplay
 import com.yahyafati.mnemo.core.ui.card.markdown.MarkdownText
 
@@ -22,6 +26,13 @@ interface MathRenderer {
         clozeOrdinal: Int?,
         revealed: Boolean,
     )
+
+    /**
+     * Draws one formula on its own, as large as [style] says and as wide as it is: nothing wraps or scrolls, whatever
+     * the constraints. The full-screen formula viewer (editing roadmap E3, ADR 0016) lays it out and zooms it.
+     */
+    @Composable
+    fun RenderFormula(tex: String, display: Boolean, style: TextStyle, color: Color, modifier: Modifier)
 
     companion object {
         /**
@@ -43,6 +54,17 @@ interface MathRenderer {
                     style = style,
                     cloze = clozeOrdinal?.let { ClozeDisplay(it, revealed) },
                     modifier = modifier,
+                )
+            }
+
+            @Composable
+            override fun RenderFormula(tex: String, display: Boolean, style: TextStyle, color: Color, modifier: Modifier) {
+                Text(
+                    text = tex,
+                    style = style.copy(fontFamily = MnemoTheme.fonts.jetBrainsMono),
+                    color = color,
+                    softWrap = false,
+                    modifier = modifier.wrapContentSize(unbounded = true),
                 )
             }
         }

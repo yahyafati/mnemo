@@ -214,6 +214,16 @@ the new `wide_inline`) are re-recorded on CI.
 **Done when** each long sample opens in the viewer on both platforms, zoom and pan work by touch and by keys, the
 viewer has a screenshot test on the desktop and a Compose test of its controls, and the phone check is in `qa.md`.
 
+**Status (2026-12-06):** built; open: the check on a real phone (`qa.md` §1.6). As built (ADR 0016 "As built (E3)"):
+`LongFormulas` / `LocalLongFormulas` / `Modifier.longFormulas` in `:core:ui/card` (a formula on a line of its own that
+scrolls sideways or is taller than 120 dp; only where the study screen provides the registry), `FormulaButton` at the
+end of each (outside the scroller; on Android in room the page keeps, the formulas and their TeX sent through
+`onFormulas`), `FormulaViewer` with `MathRenderer.RenderFormula` (a 2× JLaTeXMath picture on the desktop, a WebView sized
+to the formula on Android, scaled by Compose, which stays sharp), `ZoomState` / `zoomGestures` moved to `:core:ui/zoom`
+(the PDF viewer uses them, and gains the double tap), F (`Shortcuts.OpenFormula`, in the `?` sheet) and a "Show formula
+full screen" accessibility action on the card. Tests: `FormulaViewerTest`, `FormulaViewerStudyTest`,
+`KatexFormulaViewerTest`; the desktop screenshots `formula_viewer_*` and `card_math_formula_buttons` are new.
+
 ---
 
 ## E4: `$…$` is math (problem 2)

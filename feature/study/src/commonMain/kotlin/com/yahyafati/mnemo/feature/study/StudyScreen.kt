@@ -25,12 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,6 +54,9 @@ import com.yahyafati.mnemo.core.model.NoteType
 import com.yahyafati.mnemo.core.model.Rating
 import com.yahyafati.mnemo.core.model.StudyCard
 import com.yahyafati.mnemo.core.ui.adaptive.LocalWindowLayout
+import com.yahyafati.mnemo.core.ui.card.Formula
+import com.yahyafati.mnemo.core.ui.card.FormulaViewer
+import com.yahyafati.mnemo.core.ui.card.LongFormulas
 import com.yahyafati.mnemo.core.ui.keyboard.ShortcutBinding
 import com.yahyafati.mnemo.core.ui.keyboard.Shortcuts
 import com.yahyafati.mnemo.core.ui.keyboard.does
@@ -71,6 +78,7 @@ import com.yahyafati.mnemo.feature.study.resources.feature_study_hint_keys_revea
 import com.yahyafati.mnemo.feature.study.resources.feature_study_hint_keys_type_in
 import com.yahyafati.mnemo.feature.study.resources.feature_study_hint_swipe
 import com.yahyafati.mnemo.feature.study.resources.feature_study_later_message
+import com.yahyafati.mnemo.feature.study.resources.feature_study_open_formula
 import com.yahyafati.mnemo.feature.study.resources.feature_study_position
 import com.yahyafati.mnemo.feature.study.resources.feature_study_show_answer
 import com.yahyafati.mnemo.feature.study.resources.feature_study_undo
@@ -186,12 +194,26 @@ private fun Reviewing(
     val colors = MaterialTheme.colorScheme
     val spacing = MnemoTheme.spacing
     val progress by animateFloatAsState(phase.progress, label = "studyProgress")
-    // A type-in card's own field has the focus until the answer shows; then nothing does, so take it.
-    val focus = rememberFocusOn(phase.card.card.id, phase.revealed, enabled = !phase.card.sides.typeIn || phase.revealed)
+    // The card's formulas that don't fit, and the one shown full screen (editing roadmap E3). It stays open when the
+    // phone turns.
+    val formulas = remember(phase.card.card.id) { LongFormulas() }
+    var openFormula by rememberSaveable(phase.card.card.id, stateSaver = Formula.Saver) { mutableStateOf<Formula?>(null) }
+    formulas.onOpen = { openFormula = it }
+    // A type-in card's own field has the focus until the answer shows; then nothing does, so take it. Again when the
+    // formula viewer closes, or the keys would stop working.
+    val focus = rememberFocusOn(
+        phase.card.card.id,
+        phase.revealed,
+        openFormula == null,
+        enabled = (!phase.card.sides.typeIn || phase.revealed) && openFormula == null,
+    )
+    val showFormula = stringResource(Res.string.feature_study_open_formula)
+    val formulaActions = if (formulas.isNotEmpty()) listOf(CustomAccessibilityAction(showFormula) { formulas.openFirst() }) else emptyList()
+    openFormula?.let { formula -> FormulaViewer(formula, onDismiss = { openFormula = null }) }
     Column(
         modifier
             .fillMaxSize()
-            .shortcuts(*studyShortcuts(phase, onAction, onEditNote))
+            .shortcuts(*studyShortcuts(phase, onAction, onEditNote, formulas))
             .focusRequester(focus)
             .focusable(),
     ) {
@@ -245,6 +267,8 @@ private fun Reviewing(
                     modifier = cardModifier
                         .widthIn(max = 640.dp)
                         .padding(top = spacing.xs, bottom = spacing.md),
+                    accessibilityActions = formulaActions,
+                    longFormulas = formulas,
                 ) { swipeFraction ->
                     FlashCard(
                         card = phase.card,
@@ -371,12 +395,14 @@ private fun UndoRow(onAction: (StudyAction) -> Unit, modifier: Modifier = Modifi
 /**
  * The keys of the study screen (desktop step D7), all typed characters or command keys, so typing an
  * answer never triggers one. Space and Enter show the answer; 1–4 rate it
- * (or, on a multiple choice card, pick an option); Ctrl/⌘+Z undoes; E edits the note.
+ * (or, on a multiple choice card, pick an option); Ctrl/⌘+Z undoes; E edits the note; F shows the card's first
+ * formula that doesn't fit full screen (editing roadmap E3).
  */
 private fun studyShortcuts(
     phase: StudyPhase.Reviewing,
     onAction: (StudyAction) -> Unit,
     onEditNote: (noteId: String) -> Unit,
+    formulas: LongFormulas,
 ): Array<ShortcutBinding> = buildList {
     val choices = phase.card.sides.choices
     when {
@@ -390,6 +416,7 @@ private fun studyShortcuts(
     }
     addAll(undoShortcut(phase.canUndo, onAction))
     add(Shortcuts.EditNote does { onEditNote(phase.card.note.id) })
+    add(Shortcuts.OpenFormula does { formulas.openFirst() })
 }.toTypedArray()
 
 private fun undoShortcut(canUndo: Boolean, onAction: (StudyAction) -> Unit): Array<ShortcutBinding> =

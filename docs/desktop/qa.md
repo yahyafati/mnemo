@@ -146,6 +146,11 @@ python3 -m venv /tmp/ankienv && /tmp/ankienv/bin/pip install anki
 - [ ] Every card type: Basic, Basic + Reversed, Cloze with several numbers, Type-in (right answer, wrong answer, **typing a
       space and the letter `e` into the answer field**: the card must not flip or open the editor), Multiple choice
       (pick by `1`–`4` and by clicking), a card with a hint.
+- [ ] **Formula viewer (editing roadmap E3):** study a card with a display formula wider than the card (the
+      `long_display` sample of `MathSamples`): an expand button at its end opens it full screen (a click on the formula
+      still flips the card); so does F. In the viewer: + / − / 0, the arrow keys, the wheel and a double click zoom,
+      move and fit it, the buttons do the same with their tooltips, Esc closes it, and the study keys work again
+      after it closes. The `?` sheet lists F.
 - [ ] **Math:** inline and display formulas render (fractions, roots, sums, a matrix) in light and dark; TeX JLaTeXMath
       can't draw shows as raw source, not as an error or a blank.
 - [ ] **Images:** a PNG, a JPEG, a large photo and a missing image (the card still shows, with the placeholder).
