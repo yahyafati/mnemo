@@ -1,8 +1,8 @@
 # ADR 0016: Card editing and `$` math
 
-- **Status:** Proposed (2026-12-06). The decisions below are the editing roadmap's proposed defaults; each one marked
-  **(owner)** waits for the owner's answer, which E0 records here. "As found (E0)" is settled: it is what the
-  reproductions showed.
+- **Status:** Accepted (2026-12-06). The owner agreed to the roadmap's proposed defaults (every point marked
+  **(owner)**) and chose the preview pinned under the field on a phone. "As found (E0)" is what the reproductions
+  showed.
 - **Date:** 2026-12-06
 - **Context for:** steps E0–E8 ([`../editing/ROADMAP.md`](../editing/ROADMAP.md)); ADR 0002 (the Markdown subset);
   ADR 0004 (KaTeX on Android); ADR 0010 (JLaTeXMath on the desktop)
@@ -26,7 +26,7 @@ The owner found four problems while using 1.1.0:
 | `$…$` support **(owner)** | **Parse it** in `Markdown` with Pandoc's rule: an opening `$` is followed by a non-space, a closing `$` follows a non-space and is not followed by a digit, and `\$` is a literal dollar. "$5 and $10" and "$5-$10" stay text; `$x^2$` is math. A `$` inside code stays text | **Normalise on save** (the editor rewrites `$…$` to `\(…\)`): only cards typed in Mnemo's editor would benefit, not imports, AI output or Smart Extract queue edits |
 | Old cards whose meaning changes **(owner)** | **No data migration.** A card with two loose `$` that now pair up shows as math; `\$` fixes it. E4 audits the Anki fixtures and a real collection first, and the release notes say so | A one-time migration that escapes every `$`: it rewrites synced rows on every device, so only if the audit finds many hits |
 | Editor | **In-house first:** the stored text stays Markdown and the field gets better (toolbar, highlighting, undo, preview). A WYSIWYG editor is a two-day spike (E5), adopted only with a byte-for-byte round trip of clozes, math, `media:` images and `[sound:…]`; **decided in E5** | Adopting Compose Rich Editor now: its Markdown dialect isn't ours |
-| Preview on a phone **(owner)** | One of: a collapsible preview **pinned under the field being edited**, or a **Preview tab** in the editor's top bar. Wide windows show editor and preview side by side either way | Keeping the preview below the whole form |
+| Preview on a phone **(owner)** | A collapsible preview **pinned under the field being edited**, showing the side that field belongs to. Wide windows show editor and preview side by side | A Preview tab in the editor's top bar; keeping the preview below the whole form |
 | Long formulas while studying | **Both:** a formula wider than the card scrolls sideways and the swipe ignores drags that start on it (E2); a full-screen **formula viewer** with zoom (E3) is the route that always works, opened by a button, a key and an accessibility action | Only the viewer |
 | Long inline `\(…\)` | **Laid out like display math** (a scrolling line of its own) when it is wider than the text column | Scaling it down |
 | Android math renderer | **Keep KaTeX in the WebView** and fix it | A JLaTeXMath port on Android (unmaintained); revisit after 1.2.0 |
@@ -41,7 +41,7 @@ price patterns as text (a `$` followed by a digit doesn't close, a `$` followed 
 is already escapable. Anki shows `$` literally, so an Anki import escapes every `$` (E4) and nothing imported
 changes meaning. Stored text stays the ADR 0002 subset: sync, export, search and the prompts are unchanged.
 
-### The editor's problems (owner: confirm or add)
+### The editor's problems (confirmed by the owner)
 
 Seen in `NoteEditorScreen` / `NoteEditorViewModel` (`:feature:create`):
 

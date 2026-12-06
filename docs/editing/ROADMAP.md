@@ -16,7 +16,7 @@ Markdown subset), [ADR 0004](../adr/0004-media-and-math.md) (KaTeX on Android) a
 [ADR 0010](../adr/0010-desktop-with-compose-multiplatform.md) (JLaTeXMath on the desktop) first. The decisions this
 work makes go in **ADR 0016** (written in E0).
 
-**Proposed defaults (2026-12-05, not yet confirmed by the owner; settle them in E0):**
+**Defaults (proposed 2026-12-05, confirmed by the owner in E0 on 2026-12-06; ADR 0016):**
 
 | Question | Proposed default | The other option |
 |---|---|---|
@@ -103,7 +103,7 @@ Owner-only tasks are marked **(owner)**.
 **Done when** the owner has answered, ADR 0016 is in `docs/adr/` (and its README and `docs/README.md`), the sample
 screenshots and the Android test exist, and the reproduction notes name the cause of each of the four problems.
 
-**Status (2026-12-06):** built, waiting on the owner's answers and the check on a real phone (`qa.md` §1.6).
+**Status (2026-12-06):** done, except the check on a real phone (`qa.md` §1.6). The owner accepted the defaults and chose the preview pinned under the field (E6).
 `MathSamples`, the `card_math_samples_*` screenshots, `KatexHeightTest` and `KatexSwipeTest` (`app/src/androidTest`,
 run on an emulator) and `SwipeOnFormulaTest` (`:feature:study` `desktopTest`) exist; the causes are ADR 0016 "As found
 (E0)". Two findings changed the steps below: on Android the page's height is right and the cut is ink below KaTeX's
@@ -258,8 +258,7 @@ not merged.
   turn it off for the back field and keep it on the front).
 - **Preview where it can be seen:** on a wide window (`LocalWindowLayout`), editor and preview side by side, the
   preview following the field that has focus (front field → front side, back → back). On a phone, a collapsible
-  preview pinned under the field being edited, or a Preview tab in the editor's top bar (pick one with the owner
-  in E0).
+  preview pinned under the field being edited (the owner's choice in E0).
 - Keep `editorFieldColors()`, the existing labels and strings; new strings go in `:feature:create` and `:core:ui`
   `strings.xml`.
 

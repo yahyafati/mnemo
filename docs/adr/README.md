@@ -21,7 +21,7 @@ Each ADR records one decision, why it was made, and (for the later ones) what wa
 | [0013](0013-sync.md) | Sync between devices through user-owned storage, no server |
 | [0014](0014-pdf-pages-and-images.md) | PDF page ranges, AI reading of scanned pages, cards from page images, figures |
 | [0015](0015-context-aware-extraction.md) | Context-aware Smart Extract: fewer filler cards, heading-aware parts, overlap, a context summary (C0–C6 built) |
-| [0016](0016-card-editing-and-dollar-math.md) | Card editing and `$` math: `$…$` parsed as math, an in-house editor field, long formulas that scroll and open full screen (proposed; E0 built) |
+| [0016](0016-card-editing-and-dollar-math.md) | Card editing and `$` math: `$…$` parsed as math, an in-house editor field, long formulas that scroll and open full screen (E0 built) |
 
 ## Step names
 
