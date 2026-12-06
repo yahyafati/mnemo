@@ -26,8 +26,9 @@ import org.junit.runners.Parameterized
 
 /**
  * Each of [MathSamples] on a phone-width card, the prompt above and the answer below, framed the way the study
- * screen frames a card (`FlashCard`: a surface whose content scrolls, which clips what is drawn outside it). Recorded
- * before the fixes of editing roadmap E1–E2, so their screenshots show what changed.
+ * screen frames a card (`FlashCard`: a surface whose content scrolls, which clips what is drawn outside it). First
+ * recorded before the fixes of editing roadmap E1–E2 (E0), so the history of each screenshot shows what changed. Since
+ * E1 no formula's bottom is cut or drawn over the next line; `long_inline` is still cut at the right edge (E2).
  *
  * Record:  ./gradlew :core:ui:recordRoborazziDesktop --tests "*DesktopMathSamplesScreenshotTest*"
  */
@@ -41,7 +42,7 @@ class DesktopMathSamplesScreenshotTest(private val sample: MathSamples.Sample) {
     fun theCardShowsTheWholeFormula() = runDesktopComposeUiTest(width = 400, height = 760) {
         setContent {
             ProvideDesktopPlatform(mediaDirectory = folder.newFolder("media")) {
-                MnemoTheme {
+                MnemoTheme(darkTheme = false) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                         Surface(
                             shape = MaterialTheme.shapes.large,
