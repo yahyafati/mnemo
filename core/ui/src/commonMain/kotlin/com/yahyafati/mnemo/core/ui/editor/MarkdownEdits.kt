@@ -114,23 +114,72 @@ object MarkdownEdits {
     }
 
     /**
-     * Whether the cursor at [cursor] is where TeX or code is typed: right after a `\`, inside a formula or a code span,
-     * or after a formula's opening delimiter that has no closing one yet. The field turns sentence capitalisation off
+     * Whether the cursor at [cursor] is where TeX or code is typed: right after a `\`, inside a formula ([formulaAt],
+     * which also counts one still being typed) or inside a code span. The field turns sentence capitalisation off
      * there, or a phone keyboard writes `\Frac`.
      */
     fun isTexOrCode(text: CharSequence, cursor: Int): Boolean {
         if (cursor <= 0 || cursor > text.length) return false
         if (text[cursor - 1] == '\\') return true
+        if (formulaAt(text, cursor) != null) return true
+        return Markdown.spans(text.toString()).any { it.kind == Markdown.SpanKind.Code && cursor in it.start..it.end }
+    }
+
+    /**
+     * The formula the cursor at [cursor] is in, or null (editing roadmap E7: the live preview and the symbol row follow
+     * it). That is a formula's TeX, from just after its opening delimiter to just before its closing one, as the
+     * renderer reads it ([Markdown.spans]: `$…$` by Pandoc's rule, nothing inside code); or, while one is being typed,
+     * a `\(`, `\[` or `$$` not closed yet in its paragraph, up to the cursor. An empty `\(\)`, which the Formula button
+     * inserts, is the second kind (the parser takes no empty formula). A lone `$` with no closing one is never a
+     * formula: it is far more often a price.
+     */
+    fun formulaAt(text: CharSequence, cursor: Int): Formula? {
+        if (cursor <= 0 || cursor > text.length) return null
         val source = text.toString()
-        val inSpan = Markdown.spans(source).any {
-            (it.kind == Markdown.SpanKind.Math || it.kind == Markdown.SpanKind.Code) && cursor in it.start..it.end
+        val spans = Markdown.spans(source)
+        val math = spans.firstOrNull { it.kind == Markdown.SpanKind.Math && cursor in it.start..it.end }
+        if (math != null) {
+            val opener = spans.lastOrNull { it.kind == Markdown.SpanKind.MathDelimiter && it.end == math.start }
+            val display = opener != null && source.substring(opener.start, opener.end) in DISPLAY_OPENERS
+            return Formula(source.substring(math.start, math.end), display, math.start, math.end)
         }
-        if (inSpan) return true
+        if (spans.any { it.kind == Markdown.SpanKind.Code && cursor in it.start..it.end }) return null
         // An opening delimiter not closed yet in this paragraph: the formula is being typed.
         val paragraph = source.lastIndexOf("\n\n", cursor - 1).let { if (it < 0) 0 else it + 2 }
         val before = source.substring(paragraph, cursor)
-        return OPEN_CLOSE.any { (open, close) -> before.lastIndexOf(open).let { it >= 0 && before.indexOf(close, it + open.length) < 0 } } ||
-            DOUBLE_DOLLAR.findAll(before).count() % 2 == 1
+        // A delimiter written inside code (`` `\(` ``) opens nothing.
+        fun positions(delimiter: String) = Regex.fromLiteral(delimiter).findAll(before).map { it.range.first }
+            .filter { at -> spans.none { it.kind == Markdown.SpanKind.Code && paragraph + at >= it.start && paragraph + at < it.end } }
+            .toList()
+        val open = OPEN_CLOSE.mapNotNull { (open, close) ->
+            positions(open).lastOrNull()?.takeIf { before.indexOf(close, it + open.length) < 0 }?.let { it to open }
+        }.toMutableList()
+        val dollars = positions("$$")
+        if (dollars.size % 2 == 1) open += dollars.last() to "$$"
+        val (at, opener) = open.maxByOrNull { it.first } ?: return null
+        val start = paragraph + at + opener.length
+        return Formula(source.substring(start, cursor), opener in DISPLAY_OPENERS, start, cursor)
+    }
+
+    /**
+     * Puts the TeX [snippet] of the symbol row (editing roadmap E7) at the cursor. A selection goes into the snippet's
+     * first `{}` (`\sqrt{x}`), or is replaced by a snippet without one. The cursor goes into the first empty `{}` left,
+     * else after the snippet. A snippet that ends in a command's name (`\alpha`) gets a space after it, so the letter
+     * typed next doesn't become part of the name.
+     */
+    fun insertTex(text: CharSequence, selection: TextRange, snippet: String): TextEdit {
+        val start = selection.min
+        val selected = text.substring(start, selection.max)
+        val braces = snippet.indexOf("{}")
+        var inserted = if (braces >= 0 && selected.isNotEmpty()) {
+            snippet.substring(0, braces + 1) + selected + snippet.substring(braces + 1)
+        } else {
+            snippet
+        }
+        if (COMMAND_AT_END.containsMatchIn(inserted)) inserted += " "
+        val empty = inserted.indexOf("{}")
+        val cursor = if (empty >= 0) start + empty + 1 else start + inserted.length
+        return TextEdit(start, selection.max, inserted, TextRange(cursor))
     }
 
     /**
@@ -215,4 +264,9 @@ object MarkdownEdits {
     private val LIST_ITEM = Regex("""(\s*)([-*+]|\d{1,9}[.)])(\s+)(.*)""")
     private val DOUBLE_DOLLAR = Regex("""\$\$""")
     private val OPEN_CLOSE = listOf("\\(" to "\\)", "\\[" to "\\]")
+    private val DISPLAY_OPENERS = setOf("\\[", "$$")
+    private val COMMAND_AT_END = Regex("""\\[A-Za-z]+$""")
 }
+
+/** A formula in a card field ([MarkdownEdits.formulaAt]): its [tex] is the field's text from [start] until [end]. */
+data class Formula(val tex: String, val display: Boolean, val start: Int, val end: Int)

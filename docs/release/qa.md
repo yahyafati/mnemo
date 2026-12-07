@@ -158,6 +158,20 @@ On a phone with Gboard, and on a Samsung phone with the Samsung keyboard if you 
       move to another field: it stays folded. On a tablet or unfolded foldable, the preview is beside the editor.
 - [ ] **Smart Extract:** edit a queued card: the same toolbar and field; Regenerate replaces the text.
 
+### 1.8 Typing math on a phone (editing roadmap E7, ADR 0016)
+
+Same phones and keyboards as §1.7:
+
+- [ ] **Symbol row:** Create › Manual, tap Back, press Formula: a second row (`αβ`, `\`, `{ }`, `^`, `_`, `a/b`, `√`,
+      `·` …) appears under the formatting buttons. Press `a/b`: `\frac{}{}` with the cursor in the first brace; type
+      `1`, move to the second brace, type `2`. Press `αβ`: Greek letters, the switch stays at the left while the
+      letters scroll; `√±` goes back. The keyboard never closes or changes page while you press keys, and Undo takes
+      one key back at a time. Move the cursor out of the formula (or type `\)` past it): the row goes.
+- [ ] **Preview:** while the cursor is in the formula, it is drawn under the field (KaTeX), a moment after you stop
+      typing. A mistake (`\frac{a`, `\sqroot{x}`) shows in red or as its source, never as a blank or a crash. Note any
+      flicker each time it redraws, and whether the preview ends up hidden by the keyboard on a long field.
+- [ ] **Smart Extract:** edit a queued card's back, press Formula: the same row under the toolbar and the same preview.
+
 ## 2. Providers and Smart Extract (Phases 3–4)
 
 Use your own keys. **Never** paste a key into an issue, a log, or this file.

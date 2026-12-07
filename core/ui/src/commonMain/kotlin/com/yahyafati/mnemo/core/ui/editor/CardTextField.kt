@@ -1,6 +1,7 @@
 package com.yahyafati.mnemo.core.ui.editor
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
@@ -18,10 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -37,6 +41,9 @@ import com.yahyafati.mnemo.core.ui.keyboard.previewShortcuts
  * format keys ([Shortcuts.Bold], [Shortcuts.Italic], [Shortcuts.InlineMath], [Shortcuts.DisplayMath]) and, on a phone,
  * turns sentence capitalisation off where TeX or code is typed.
  *
+ * While the field has the focus and its cursor is in a formula, a live preview of that formula ([FormulaPreview],
+ * editing roadmap E7) shows under it, above [supportingText]; [formulaPreview] turns it off.
+ *
  * [continueLists] is off for fields where every line is its own thing (a multiple choice card's wrong answers).
  */
 @Composable
@@ -48,6 +55,7 @@ fun CardTextField(
     supportingText: String? = null,
     minLines: Int = 2,
     continueLists: Boolean = true,
+    formulaPreview: Boolean = true,
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
@@ -57,10 +65,24 @@ fun CardTextField(
     // A computer's keyboard capitalises nothing by itself, and changing the options restarts the input session.
     val phone = !LocalPlatformCapabilities.current.keyboardAndMouse
     val inTex by remember(state) { derivedStateOf { MarkdownEdits.isTexOrCode(state.text, state.selection.start) } }
+    val formula by remember(state) { derivedStateOf { MarkdownEdits.formulaAt(state.text, state.selection.start) } }
+    // The cursor stays where it was when the focus leaves: only the focused field shows its formula.
+    var focused by remember { mutableStateOf(false) }
+    val preview = formula?.takeIf { formulaPreview && focused && it.tex.isNotBlank() }
     OutlinedTextField(
         state = state,
         label = { Text(label) },
-        supportingText = supportingText?.let { { Text(it) } },
+        // In the supporting text's slot, so the caller's modifier (focus, width) stays on the field itself.
+        supportingText = if (preview == null && supportingText == null) {
+            null
+        } else {
+            {
+                Column {
+                    if (preview != null) FormulaPreview(preview)
+                    if (supportingText != null) Text(supportingText)
+                }
+            }
+        },
         textStyle = textStyle,
         enabled = enabled,
         inputTransformation = if (continueLists) ListContinuation else null,
@@ -71,7 +93,9 @@ fun CardTextField(
         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
         shape = shape,
         colors = colors,
-        modifier = modifier.formatKeys(state),
+        modifier = modifier
+            .formatKeys(state)
+            .onFocusChanged { focused = it.isFocused },
     )
 }
 

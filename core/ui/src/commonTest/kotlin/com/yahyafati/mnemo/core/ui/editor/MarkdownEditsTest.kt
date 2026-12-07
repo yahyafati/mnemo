@@ -130,4 +130,63 @@ class MarkdownEditsTest {
         assertFalse(inTex("\\(x\\) and |"))
         assertFalse(inTex("|"))
     }
+
+    /** The formula at the `|` in [marked]. */
+    private fun formula(marked: String): Formula? = unmark(marked).let { (text, selection) -> MarkdownEdits.formulaAt(text, selection.start) }
+
+    @Test
+    fun theFormulaAtTheCursorIsItsTex() {
+        assertEquals(Formula("x + y", display = false, start = 2, end = 7), formula("\\(x + |y\\)"))
+        // Both ends of the TeX are in it; the delimiters are not.
+        assertEquals("x", formula("\\(|x\\)")?.tex)
+        assertEquals("x", formula("\\(x|\\)")?.tex)
+        assertNull(formula("|\\(x\\)"))
+        assertNull(formula("\\(x\\)|"))
+        assertNull(formula("\\(x\\) and |"))
+        assertEquals(Formula("\\int_a^b", display = true, start = 2, end = 10), formula("\\[\\int|_a^b\\]"))
+        assertEquals(Formula("x^2", display = true, start = 2, end = 5), formula("$$|x^2$$"))
+        assertEquals(Formula("x^2", display = false, start = 4, end = 7), formula("Is \$x|^2\$?"))
+        assertEquals("\\frac{a}{b}", formula("{{c1::\\(\\frac{a|}{b}\\)}}")?.tex, "math inside a cloze")
+    }
+
+    @Test
+    fun aFormulaBeingTypedReachesToTheCursor() {
+        // The Formula button's empty `\(\)`: no math for the parser, but the cursor is where TeX goes.
+        assertEquals(Formula("", display = false, start = 2, end = 2), formula("\\(|\\)"))
+        assertEquals(Formula("", display = true, start = 7, end = 7), formula("Area \\[|\\]"))
+        assertEquals(Formula("\\frac{a", display = false, start = 5, end = 12), formula("So \\(\\frac{a| and more"))
+        assertEquals(Formula("\\sum", display = true, start = 2, end = 6), formula("$$\\sum|"))
+        // Only in its own paragraph, and the latest opener counts.
+        assertNull(formula("\\(x\n\nNext |"))
+        assertEquals("y", formula("\\(x\\) then \\[y|")?.tex)
+    }
+
+    @Test
+    fun pricesAndCodeAreNoFormula() {
+        assertNull(formula("\$5 and |\$10"))
+        assertNull(formula("costs \$5|"))
+        assertNull(formula("`\\(x|\\)`"))
+        assertNull(formula("```\n\$\$x|\n```"))
+        // A delimiter shown as code earlier in the paragraph opens nothing.
+        assertNull(formula("Type `\\(` to start a formula. Then |"))
+        assertEquals("y", formula("Type `\\(` then \\(y|")?.tex)
+        assertNull(formula("Done. |"))
+        assertNull(formula("|"))
+    }
+
+    @Test
+    fun aSymbolGoesInWithTheCursorInItsFirstEmptyBrace() {
+        val tex = { snippet: String -> { text: CharSequence, selection: TextRange -> MarkdownEdits.insertTex(text, selection, snippet) } }
+        assertEquals("\\(\\frac{|}{}\\)", run("\\(|\\)", tex("\\frac{}{}")))
+        assertEquals("\\(x^{|}\\)", run("\\(x|\\)", tex("^{}")))
+        assertEquals("\\(\\|\\)", run("\\(|\\)", tex("\\")))
+        // The selection goes into the first brace, and the cursor into the next empty one.
+        assertEquals("\\(\\frac{a+b}{|}\\)", run("\\([a+b]\\)", tex("\\frac{}{}")))
+        assertEquals("\\(\\sqrt{x}|\\)", run("\\([x]\\)", tex("\\sqrt{}")))
+        // A command's name is ended by a space, so the next letter is not part of it.
+        assertEquals("\\(2 \\cdot |x\\)", run("\\(2 |x\\)", tex("\\cdot")))
+        assertEquals("\\(\\alpha |\\)", run("\\(|\\)", tex("\\alpha")))
+        // A snippet without braces replaces the selection.
+        assertEquals("\\(\\le |\\)", run("\\([<=]\\)", tex("\\le")))
+    }
 }
