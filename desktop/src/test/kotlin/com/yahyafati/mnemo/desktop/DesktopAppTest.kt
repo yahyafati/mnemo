@@ -149,7 +149,8 @@ class DesktopAppTest {
         await("Write a card")
         field("Front").performTextInput("What do mitochondria make?")
         field("Back").performTextInput("ATP")
-        onNodeWithText("Add card").performClick()
+        // Below the formatting toolbar (editing roadmap E6).
+        onNodeWithText("Add card").performScrollTo().performClick()
         await("Card added")
         onNodeWithContentDescription("Close").performClick()
 

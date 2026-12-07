@@ -205,59 +205,57 @@ internal fun NoteEditorScreen(
                 Shortcuts.Cloze does { if (uiState.kind == NoteKind.Cloze) onAction(NoteEditorAction.InsertCloze) },
             ),
     ) {
-        if (wide) {
-            Row(
-                Modifier
-                    .fillMaxHeight()
-                    .readingWidth()
-                    .imePadding()
-                    .padding(horizontal = spacing.screenMargin),
-                horizontalArrangement = Arrangement.spacedBy(spacing.lg),
-            ) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(scroll)
-                        .padding(vertical = spacing.md),
-                ) {
-                    EditorCard(uiState, onAction, fields)
-                    if (toolbarAboveKeyboard) Spacer(Modifier.height(TOOLBAR_HEIGHT))
+        // The toolbar sits under the scrolling part, not over it, so it never covers a field or the Add button.
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (wide) {
+                    Row(
+                        Modifier
+                            .fillMaxHeight()
+                            .readingWidth()
+                            .padding(horizontal = spacing.screenMargin),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                    ) {
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(scroll)
+                                .padding(vertical = spacing.md),
+                        ) {
+                            EditorCard(uiState, onAction, fields)
+                        }
+                        SidePreview(
+                            uiState,
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = spacing.md),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            .padding(horizontal = spacing.screenMargin, vertical = spacing.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        EditorCard(uiState, onAction, fields, Modifier.widthIn(max = 680.dp))
+                    }
                 }
-                SidePreview(
-                    uiState,
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = spacing.md),
-                )
+                ScrollbarFor(scroll)
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .verticalScroll(scroll)
-                    .padding(horizontal = spacing.screenMargin, vertical = spacing.md),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                EditorCard(uiState, onAction, fields, Modifier.widthIn(max = 680.dp))
-                if (toolbarAboveKeyboard) Spacer(Modifier.height(TOOLBAR_HEIGHT))
+            if (toolbarAboveKeyboard) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    toolbar(Modifier.padding(horizontal = spacing.xs))
+                }
             }
         }
-        ScrollbarFor(scroll)
-        if (toolbarAboveKeyboard) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shadowElevation = 3.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .imePadding(),
-            ) {
-                toolbar(Modifier.padding(horizontal = spacing.xs))
-            }
-        }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (uiState.showDeckDialog) {
@@ -281,8 +279,6 @@ private class EditorFields(
     val onAttachImage: () -> Unit,
     val onAttachAudio: () -> Unit,
 )
-
-private val TOOLBAR_HEIGHT = 56.dp
 
 @Composable
 private fun EditorCard(

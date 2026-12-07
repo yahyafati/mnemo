@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.yahyafati.mnemo.core.data.repository.ReviewRepository
 import com.yahyafati.mnemo.core.data.repository.UserSettingsRepository
@@ -61,7 +62,8 @@ class FirstSessionTest : KoinTest {
         awaitText("Write a card")
         composeRule.onNode(hasSetTextAction() and hasText("Front")).performTextInput("What do mitochondria make?")
         composeRule.onNode(hasSetTextAction() and hasText("Back")).performTextInput("ATP")
-        composeRule.onNodeWithText("Add card").performClick()
+        // Below the preview pinned under the field being edited (editing roadmap E6).
+        composeRule.onNodeWithText("Add card").performScrollTo().performClick()
         awaitText("Card added")
         composeRule.onNodeWithContentDescription("Close").performClick()
 
