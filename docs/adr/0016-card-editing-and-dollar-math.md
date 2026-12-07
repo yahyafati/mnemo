@@ -447,3 +447,39 @@ and so is the desktop pass (`docs/desktop/qa.md` §5.6).
   field, the pinned preview follows and stays folded, the cloze button), `NoteEditorViewModelTest` on the states.
   Screenshots: `create_editor_choice` re-recorded (fields now use the card field), `create_editor_highlight_{light,dark}`
   and `create_editor_wide_light` are new.
+
+## As built (E7)
+
+Help with typing math, on top of E6's field. The check on a real phone's keyboard is the owner's (`qa.md` §1.8), and so
+is the desktop pass (`docs/desktop/qa.md` §5.6).
+
+- **One answer to "is the cursor in a formula?"** `MarkdownEdits.formulaAt(text, cursor)` returns the formula's TeX
+  and range, and whether it is display math. A finished formula comes from `Markdown.spans` (so `$…$` follows Pandoc's
+  rule and nothing inside code counts, exactly as it renders; both ends of the TeX are inside, the delimiters are
+  not). A formula still being typed is a `\(`, `\[` or `$$` with no closing one yet in its paragraph, up to the
+  cursor; that also covers the Formula button's empty `\(\)`, since the parser takes no empty formula. A lone `$`
+  never opens one there: it is far more often a price. `isTexOrCode` (E6's capitalisation switch) now calls it, so
+  capitalisation, the symbol row and the preview always agree.
+- **Live preview** (`FormulaPreview`): while a `CardTextField` has the focus and its cursor is in a non-empty formula,
+  the formula is drawn under the field by the platform's `MathRenderer.RenderFormula` (E3's: KaTeX on Android,
+  JLaTeXMath on the desktop), in the title size, scrolling sideways when wider than the field. It sits in the field's
+  supporting-text slot, so a caller's modifier (focus requester, focus listener, width) stays on the field. A change
+  shows after a 200 ms pause in typing (`PREVIEW_DELAY_MS`): Android loads a page for every new formula. A half-typed
+  formula shows KaTeX's red error or, on the desktop, its source (JLaTeXMath draws nothing for it). The same place on
+  both platforms; the desktop popup by the cursor that the roadmap allowed was not built. `formulaPreview = false`
+  turns it off.
+- **Symbol row** (`MathSymbolRow`): under `MarkdownToolbar`'s buttons while the toolbar's field has its cursor in a
+  formula, on a phone only (`mathSymbols`, by default `!keyboardAndMouse`: a computer's keyboard has every symbol).
+  Keys: `\`, `{}`, `^{}`, `_{}`, `\frac{}{}`, `\sqrt{}`, `\cdot`, `\times`, `\pm`, `\le`, `\ge`, `\ne`, `\infty`, `\to`;
+  a second page has twelve lowercase and eight capital Greek letters. The page switch (`αβ` / `√±`) stays at the left
+  while the keys scroll. Each key is `MarkdownEdits.insertTex`, one `TextEdit` and so one undo step: a selection goes
+  into the snippet's first `{}` (`\sqrt{x}`), the cursor into the first empty `{}` left (else after the snippet), and
+  a snippet ending in a command's name gets a space, so the next letter typed doesn't extend `\alpha` to `\alphax`.
+  The keys have `canFocus = false`, like the toolbar's buttons, and a content description each (the Greek ones by
+  name, "Capital sigma"). Because the row is part of the toolbar, the note editor's bar above the keyboard and Smart
+  Extract's queue edit get it without changes of their own.
+- **Not built:** autocomplete of `\` commands (optional in the roadmap).
+- **Tests:** `MarkdownEditsTest` (`formulaAt`: spans and their edges, display or not, `$x$`, a cloze, formulas being
+  typed, prices, code; `insertTex`), `MathAssistTest` (Robolectric: the row and the preview follow the cursor into
+  and out of a formula, keys keep the focus, the Greek page, one undo step), `FormulaPreviewDesktopTest` (the
+  JLaTeXMath picture under the field, no row on a computer; new screenshot `editor_formula_preview_light`).

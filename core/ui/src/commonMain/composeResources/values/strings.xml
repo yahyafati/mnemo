@@ -81,4 +81,23 @@
     <string name="core_ui_editor_link">Link</string>
     <string name="core_ui_editor_image">Image</string>
     <string name="core_ui_editor_sound">Sound</string>
+    <string name="core_ui_editor_symbols">Math symbols</string>
+    <string name="core_ui_editor_symbol_backslash">Backslash</string>
+    <string name="core_ui_editor_symbol_braces">Braces</string>
+    <string name="core_ui_editor_symbol_superscript">Superscript</string>
+    <string name="core_ui_editor_symbol_subscript">Subscript</string>
+    <string name="core_ui_editor_symbol_fraction">Fraction</string>
+    <string name="core_ui_editor_symbol_root">Square root</string>
+    <string name="core_ui_editor_symbol_dot">Multiplication dot</string>
+    <string name="core_ui_editor_symbol_times">Times</string>
+    <string name="core_ui_editor_symbol_plus_minus">Plus or minus</string>
+    <string name="core_ui_editor_symbol_less_equal">Less than or equal to</string>
+    <string name="core_ui_editor_symbol_greater_equal">Greater than or equal to</string>
+    <string name="core_ui_editor_symbol_not_equal">Not equal to</string>
+    <string name="core_ui_editor_symbol_infinity">Infinity</string>
+    <string name="core_ui_editor_symbol_arrow">Arrow</string>
+    <string name="core_ui_editor_symbol_greek">Greek letters</string>
+    <string name="core_ui_editor_symbol_back">Back to symbols</string>
+    <string name="core_ui_editor_symbol_capital">Capital %1$s</string>
+    <string name="core_ui_editor_formula_preview">Formula preview</string>
 </resources>

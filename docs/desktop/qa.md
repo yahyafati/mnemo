@@ -281,6 +281,9 @@ Without touching the mouse or trackpad, on each OS: import a deck (`⌘/Ctrl+O`)
 - [ ] Enter in a `- ` or `1. ` line continues the list; Enter on an empty item ends it.
 - [ ] The preview is beside the editor and turns to the side of the field you click into.
 - [ ] Touchpad scrolling of a long formula in the preview and while studying still scrolls it sideways (E2).
+- [ ] **Formula preview (E7):** type `\(\frac{a}{b}\)` in Back and put the cursor inside it: the formula is drawn under
+      the field and follows your typing (a moment after you pause); a half-typed `\frac{a` shows its source. Click
+      outside the formula or into another field: it goes. No row of math symbols appears on a computer.
 
 ## 6. Network off
 

@@ -2,6 +2,7 @@ package com.yahyafati.mnemo.core.ui.editor
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -23,6 +27,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.yahyafati.mnemo.core.designsystem.component.MnemoIconButton
 import com.yahyafati.mnemo.core.designsystem.icon.MnemoIcons
+import com.yahyafati.mnemo.core.designsystem.platform.LocalPlatformCapabilities
 import com.yahyafati.mnemo.core.ui.keyboard.Shortcut
 import com.yahyafati.mnemo.core.ui.keyboard.Shortcuts
 import com.yahyafati.mnemo.core.ui.resources.Res
@@ -53,8 +58,10 @@ const val MarkdownToolbarTag = "markdownToolbar"
  *
  * The buttons never take the focus, so the field keeps its cursor, selection and keyboard while they are pressed.
  * The format keys are on the field itself ([formatKeys]); the toolbar's tooltips name them on a computer.
+ *
+ * With [mathSymbols] (on a phone, by default: a computer's keyboard has every symbol), a [MathSymbolRow] shows under
+ * the buttons while [state]'s cursor is in a formula (editing roadmap E7).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MarkdownToolbar(
     state: TextFieldState?,
@@ -62,10 +69,28 @@ fun MarkdownToolbar(
     onCloze: (() -> Unit)? = null,
     onImage: (() -> Unit)? = null,
     onSound: (() -> Unit)? = null,
+    mathSymbols: Boolean = !LocalPlatformCapabilities.current.keyboardAndMouse,
+) {
+    val inFormula by remember(state) {
+        derivedStateOf { state != null && MarkdownEdits.formulaAt(state.text, state.selection.start) != null }
+    }
+    Column(modifier) {
+        FormattingRow(state, onCloze, onImage, onSound)
+        if (mathSymbols && inFormula && state != null) MathSymbolRow(state)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FormattingRow(
+    state: TextFieldState?,
+    onCloze: (() -> Unit)?,
+    onImage: (() -> Unit)?,
+    onSound: (() -> Unit)?,
 ) {
     val label = stringResource(Res.string.core_ui_editor_toolbar)
     Row(
-        modifier = modifier
+        modifier = Modifier
             .horizontalScroll(rememberScrollState())
             .testTag(MarkdownToolbarTag)
             .semantics {

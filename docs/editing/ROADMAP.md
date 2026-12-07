@@ -340,6 +340,16 @@ suggestions are added or discarded, not edited, and its message box is a chat me
 **Done when** a formula typed on a phone with the symbol row shows its preview while typing, the preview hides
 outside math, and a Compose test covers the row's insertions.
 
+**Status (2026-12-07):** built; open: the check on a real phone (`qa.md` §1.8) and the desktop pass
+(`docs/desktop/qa.md` §5.6). As built (ADR 0016 "As built (E7)"): `MarkdownEdits.formulaAt` (the formula at the cursor,
+from `Markdown.spans`, or one still being typed; `isTexOrCode` now uses it), `FormulaPreview` under every
+`CardTextField` while it has the focus and its cursor is in a formula (the platform's `RenderFormula`, after a 200 ms
+pause; on both platforms under the field, no desktop popup), and `MathSymbolRow` under `MarkdownToolbar` on a phone
+(`MarkdownEdits.insertTex`: the selection goes into the first brace, the cursor into the first empty one, a command
+gets a space after it; Greek letters on a second page). **No autocomplete** of `\` commands (optional, not built).
+Tests: `MarkdownEditsTest`, `MathAssistTest` (Robolectric), `FormulaPreviewDesktopTest` and its screenshot
+`editor_formula_preview_light`.
+
 ---
 
 ## E8: QA and release 1.2.0
