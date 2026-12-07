@@ -274,6 +274,14 @@ is built on it, with its entries in `NOTICE` and `app/config/libraries`, and `sc
 `:desktop:suggestRuntimeModules` and the R8 build checked) or **don't** (E6 as written below). The spike's code is
 not merged.
 
+**Status (2026-12-07):** done: **don't** (ADR 0016 "As found (E5)"). Compose Rich Editor 1.2.1 gave back 43 of 56
+card texts unchanged. Clozes, `media:` images, `[sound:…]` and the Anki fixture fields survived. `$…$` and prices
+lost their dollars, a `_` in TeX became `*`, and quotes and code fences were dropped; `_x_`, `*` bullets and hard
+breaks were rewritten. It shows clozes and math as raw source anyway. It needs Kotlin 2.4's stdlib and Material3
+1.12. Size, R8 and IME weren't measured once the round trip had failed. The code and the full report are on the
+unmerged branch `spike/e5-rich-editor` (`RichEditorRoundTripTest`, `docs/editing/e5-round-trip.md`). E6 is built
+in-house as written; no dependency is added.
+
 ---
 
 ## E6: A better editor field (problem 1)
