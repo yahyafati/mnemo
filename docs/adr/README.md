@@ -21,7 +21,7 @@ Each ADR records one decision, why it was made, and (for the later ones) what wa
 | [0013](0013-sync.md) | Sync between devices through user-owned storage, no server |
 | [0014](0014-pdf-pages-and-images.md) | PDF page ranges, AI reading of scanned pages, cards from page images, figures |
 | [0015](0015-context-aware-extraction.md) | Context-aware Smart Extract: fewer filler cards, heading-aware parts, overlap, a context summary (C0–C6 built) |
-| [0016](0016-card-editing-and-dollar-math.md) | Card editing and `$` math: `$…$` parsed as math, an in-house editor field, long formulas that scroll and open full screen (E0–E4 built) |
+| [0016](0016-card-editing-and-dollar-math.md) | Card editing and `$` math: `$…$` parsed as math, an in-house editor field, long formulas that scroll and open full screen (E0–E4 built; E5: Compose Rich Editor not adopted) |
 
 ## Step names
 
@@ -38,7 +38,7 @@ listed the steps were removed once the work landed (they are in the git history)
 | S0–S8 | Sync (S1 change recording, S2 format and stores, S3 merge engine, S4 lifecycle, S5 screen, S6 Google Drive, S7 WebDAV, S8 QA) | 0013 |
 | P0–P8 | PDF pages and images (P1 page ranges, P2 chapters, P3 rendering, P4 images in requests, P5 AI reading, P6 cards from page images, P7 figures, P8 polish) | 0014 |
 | C0–C7 | Context-aware Smart Extract (C1 fewer filler cards, C2 heading-aware parts, C3 overlap, C4 context summary, C5 Advanced settings, C6 PDF bookmarks as headings, C7 QA); C0–C6 built | 0015 |
-| E0–E8 | Card editing and math for 1.2.0 (E1 formulas not cut off, E2 long formulas scroll instead of swiping, E3 formula viewer, E4 `$…$` math, E5 rich-editor spike, E6 editor field, E7 math typing help, E8 QA); planned in [`../editing/ROADMAP.md`](../editing/ROADMAP.md); E0–E4 built | 0016 |
+| E0–E8 | Card editing and math for 1.2.0 (E1 formulas not cut off, E2 long formulas scroll instead of swiping, E3 formula viewer, E4 `$…$` math, E5 rich-editor spike, E6 editor field, E7 math typing help, E8 QA); planned in [`../editing/ROADMAP.md`](../editing/ROADMAP.md); E0–E4 built, E5 done (no editor adopted) | 0016 |
 
 "Sideload S0–S7" in older comments is the direct-distribution plan (GitHub Releases and the download page), now
 described in [`../release/README.md`](../release/README.md); it is unrelated to sync's S steps.

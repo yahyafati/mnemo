@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-06). The owner agreed to the roadmap's proposed defaults (every point marked
   **(owner)**) and chose the preview pinned under the field on a phone. "As found (E0)" is what the reproductions
-  showed.
+  showed; "As found (E5)" is why no third-party editor was adopted.
 - **Date:** 2026-12-06
 - **Context for:** steps E0–E8 ([`../editing/ROADMAP.md`](../editing/ROADMAP.md)); ADR 0002 (the Markdown subset);
   ADR 0004 (KaTeX on Android); ADR 0010 (JLaTeXMath on the desktop)
@@ -25,12 +25,12 @@ The owner found four problems while using 1.1.0:
 |---|---|---|
 | `$…$` support **(owner)** | **Parse it** in `Markdown` with Pandoc's rule: an opening `$` is followed by a non-space, a closing `$` follows a non-space and is not followed by a digit, and `\$` is a literal dollar. "$5 and $10" and "$5-$10" stay text; `$x^2$` is math. A `$` inside code stays text | **Normalise on save** (the editor rewrites `$…$` to `\(…\)`): only cards typed in Mnemo's editor would benefit, not imports, AI output or Smart Extract queue edits |
 | Old cards whose meaning changes **(owner)** | **No data migration.** A card with two loose `$` that now pair up shows as math; `\$` fixes it. E4 audits the Anki fixtures and a real collection first, and the release notes say so | A one-time migration that escapes every `$`: it rewrites synced rows on every device, so only if the audit finds many hits |
-| Editor | **In-house first:** the stored text stays Markdown and the field gets better (toolbar, highlighting, undo, preview). A WYSIWYG editor is a two-day spike (E5), adopted only with a byte-for-byte round trip of clozes, math, `media:` images and `[sound:…]`; **decided in E5** | Adopting Compose Rich Editor now: its Markdown dialect isn't ours |
+| Editor | **In-house:** the stored text stays Markdown and the field gets better (toolbar, highlighting, undo, preview; E6 as written). The E5 spike tried Compose Rich Editor 1.2.1 and **didn't adopt it**: 13 of 56 card texts came back changed, 7 of them so that the card shows something else ("As found (E5)") | Compose Rich Editor: its Markdown dialect isn't ours, it shows clozes and math as raw source anyway, and it needs Kotlin 2.4 and Material3 1.12 |
 | Preview on a phone **(owner)** | A collapsible preview **pinned under the field being edited**, showing the side that field belongs to. Wide windows show editor and preview side by side | A Preview tab in the editor's top bar; keeping the preview below the whole form |
 | Long formulas while studying | **Both:** a formula wider than the card scrolls sideways and the swipe ignores drags that start on it (E2); a full-screen **formula viewer** with zoom (E3) is the route that always works, opened by a button, a key and an accessibility action | Only the viewer |
 | Long inline `\(…\)` | **Laid out like display math** (a scrolling line of its own) when it is wider than the text column | Scaling it down |
 | Android math renderer | **Keep KaTeX in the WebView** and fix it | A JLaTeXMath port on Android (unmaintained); revisit after 1.2.0 |
-| New dependencies | **None**, unless E5 adopts an editor | |
+| New dependencies | **None** (E5 adopted no editor) | |
 
 ### Why `$` becomes math
 
@@ -326,3 +326,66 @@ The formula viewer is built on both platforms; the check on a real phone is the 
 - **Tests:** `card_math_dollar_light` (`DesktopCardScreenshotTest`, new: `$…$` typeset beside prices and an escaped
   `\$x\$`). No Android test is new: the Android path is the shared parser and `MarkdownHtml`, both tested on the JVM;
   the phone check is in `qa.md`.
+
+## As found (E5)
+
+The rich-text editor spike. Compose Rich Editor is **not adopted**; E6 is built in-house as the roadmap describes.
+
+- **What was tried:** `com.mohamedrejeb.richeditor:richeditor-compose` **1.2.1** (Apache-2.0, the newest release,
+  30 September 2026) in `:feature:create`, on the branch `spike/e5-rich-editor`, which is not merged.
+  `RichEditorRoundTripTest` (`desktopTest`) runs `RichTextState().setMarkdown(x).toMarkdown()` on 56 card texts.
+  These are the ADR 0002 subset, every cloze form, `\(…\)`, `\[…\]`, `$$…$$`, `$…$`, `\$`, prices, `![](media:…)`,
+  `[sound:media:…]`, five of the `MathSamples` and the 15 fields of the Anki fixtures as Mnemo stores them after
+  import. The fields come from `AnkiHtml.toMarkdown`, dumped once; the four packages hold the same notes. The
+  branch keeps the full report (`docs/editing/e5-round-trip.md`) and records each case's input, its output and the
+  text the editor shows.
+- **The bar was identity on the first pass,** not "the same after one normalisation". Suppose a user opens a card
+  and saves it without editing it. If the text comes back rewritten, that is a real edit: a `sync_changes` row on
+  every device and a note that no longer matches its Anki original. A library that "mostly preserves" the text
+  does not pass.
+- **Result: 43 of 56 unchanged, 13 changed.** Every cloze form came back whole, including the hint, formatting
+  inside, a formula inside and a nested cloze. So did `\(…\)` and `\[…\]` whose TeX has no `_` or `*` pair, the
+  `media:` image, `[sound:…]`, `\$`, and all 15 Anki fields. The changes:
+
+  | Changes what the card shows (7) | In → out |
+  |---|---|
+  | `$…$` math | `Energy: $E = mc^2$` → `Energy: E = mc^2` (the formula becomes text) |
+  | Prices | `$5 and $10` → `5 and 10` (the dollars are deleted) |
+  | `_` in TeX | `\(\underbrace{…}_{n \text{ terms}}\)` → `…}*{n …` (the `underbrace` sample, both occurrences); `$$\sum_{i=1}^{n} i$$` → `\sum*{i=1}…` |
+  | Escaped `*` | `2 \* 3 = 6` → `2 \ *3 = 6` |
+  | Quote | `> A quote` → `A quote` |
+  | Fenced code | ```` ```⏎val x = 1⏎``` ```` → `val x = 1⏎` |
+
+  | Same card, other bytes (6) | In → out |
+  |---|---|
+  | Emphasis markers | `_ATP_` → `*ATP*`, `__ATP__` → `**ATP**` |
+  | Bullets | `* one` → `- one`; a nested item's indent 2 → 4 spaces |
+  | Hard break | `Line one␣␣⏎line two` → `Line one⏎line two` (Mnemo breaks on a single newline anyway) |
+  | `*` in TeX | `\(a * b * c\)` → `\(a *b* c\)` (same TeX; the editor shows `\(a b c\)` with `b` in italics) |
+
+  The cause is the library's parser, JetBrains' `org.jetbrains:markdown` (CommonMark/GFM). It doesn't know
+  clozes or math: it reads `\(` as an escaped parenthesis, so the TeX after it is Markdown to the parser. Its
+  serializer writes only its own dialect, and it has no quote or code-block paragraph.
+- **What the editor would show:** a cloze, `\(…\)`, `$$…$$` and `[sound:…]` stay raw source, as in today's field.
+  An image is a placeholder character until the app supplies an image loader that understands `media:` URIs. So
+  WYSIWYG would render bold, italic, lists, headings and links. It would not help with clozes and math, which
+  are most of the owner's problem list.
+- **Wrapping it doesn't fix it.** Math, clozes and `$` could be swapped for placeholders before `setMarkdown` and
+  swapped back after `toMarkdown`. That would fix the TeX rows, but not the dialect rows (emphasis markers,
+  bullets, quotes, fences, hard breaks). Fixing those means forking the parser and serializer, which is more work
+  than E6's field, and the requirements below would remain.
+- **What it would cost** (found while resolving it, so true for any version):
+  - Every release from 1.0.0 is built with Kotlin 2.4: 1.2.1 requires `kotlin-stdlib` 2.4.10. Gradle raised
+    Mnemo's stdlib from 2.3.21 to 2.4.10 without a warning. The pinned 2.3.21 compiler still compiled
+    `:feature:create` for Android and the desktop, but Kotlin's pin (KSP, Room) would in practice have to move
+    with it.
+  - 1.2.x requires Material3 1.12.0-alpha03 and Material (2) 1.12.0, against ADR 0010's Material3 pin of 1.9.0.
+    The spike excluded both. `RichTextState` and `BasicRichTextEditor` compiled without them; the library's
+    Material3 editors weren't tried.
+  - New transitive libraries: `org.jetbrains:markdown` 0.7.9, `ksoup-html` and `ksoup-entities` 0.6.0.
+- **Not measured, since the round trip already rejected it:** the size added to the APK and the desktop image, R8
+  rules, `scripts/fdroid/check-foss-deps.py`, `:desktop:suggestRuntimeModules`, and keyboard (IME) behaviour on
+  Gboard and Samsung. No device was used.
+- **Consequences:** E6 is built as written: `CardTextField` on `BasicTextField(TextFieldState)`, with highlighting
+  through an `OutputTransformation` that never changes the text, so the stored Markdown is byte for byte what was
+  typed. The dependency table is unchanged, with no `NOTICE` or `app/config/libraries` entry.
