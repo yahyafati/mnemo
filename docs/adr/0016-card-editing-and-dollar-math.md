@@ -389,3 +389,61 @@ The rich-text editor spike. Compose Rich Editor is **not adopted**; E6 is built 
 - **Consequences:** E6 is built as written: `CardTextField` on `BasicTextField(TextFieldState)`, with highlighting
   through an `OutputTransformation` that never changes the text, so the stored Markdown is byte for byte what was
   typed. The dependency table is unchanged, with no `NOTICE` or `app/config/libraries` entry.
+
+## As built (E6)
+
+The editor field is in-house, as decided after E5. The check on a real phone's keyboard is the owner's (`qa.md` §1.7),
+and so is the desktop pass (`docs/desktop/qa.md` §5.6).
+
+- **Highlighting reads the renderer's tokens.** `Markdown.spans(text)` (`:core:model/markdown`) runs the same
+  `parseBlocks` / `parseInline` as `parse`, with an optional sink that records each piece of syntax and where it is in
+  the source (a paragraph inside a quote maps its characters back through a table, since the parser reads it without
+  the `>`). Kinds: markers (emphasis delimiters, `#`, bullets, `>`, fences, a link's brackets and address, an escaping
+  `\`), bold / italic / strike text, code, TeX and its delimiters, a whole cloze, its `{{cN::` / `::` / `}}`, its hint,
+  and a `media:` source. Without the sink nothing changes (`MarkdownTest` is untouched; `MarkdownSpansTest` pins the
+  spans, the quote mapping and that spans stay inside the text).
+- **`CardTextField`** (`:core:ui/editor`): Material3's `OutlinedTextField(state = TextFieldState)`, so undo and redo
+  come from `TextFieldState.undoState` on both platforms (the field's own ⌘Z / Ctrl+Z, and buttons on the toolbar).
+  `MarkdownHighlight` is an `OutputTransformation`: it styles the spans (markers muted, TeX in JetBrains Mono and the
+  tertiary color, clozes on a light primary tint with their braces in the primary color, code on a grey ground) and
+  shows a `media:<sha256>` as `media:` plus 8 characters and `…` on a chip. That is the only display change, and the
+  stored text is never touched: what is saved, synced and exported is what was typed. `HighlightPlan` holds the
+  arithmetic (`HighlightPlanTest`).
+- **Toolbar** (`MarkdownToolbar`): undo, redo, cloze (cloze notes), inline math `\(…\)`, display math `\[…\]`, bold,
+  italic, bulleted and numbered list, code, link, image, sound, in that order so a phone shows the cloze and math
+  without scrolling the row. Each action is a pure `MarkdownEdits` function returning one `TextEdit` (one step of
+  undo): wraps toggle (pressing Bold on `**word**` unwraps it; spaces at the ends of a selection stay outside), lists
+  toggle line by line, a link puts the cursor where the address goes. The buttons have `canFocus = false`, so a click
+  never takes the focus, the cursor or the phone's keyboard from the field. One toolbar per form acts on the field
+  edited last: above the fields on a computer (`keyboardAndMouse`), above the keyboard while a card field has the
+  focus elsewhere. The hint field is plain text (no toolbar actions but image and sound).
+- **Keys** (`Shortcuts`, in the `?` sheet, no menu items): Bold ⌘B / Ctrl+B, Italic ⌘I / Ctrl+I, inline math ⌘⇧M /
+  Ctrl+Shift+M, display math ⌘⇧D / Ctrl+Shift+D (⌘M would minimise a macOS window), and the existing cloze key. They
+  are `previewShortcuts` on the field itself (`formatKeys`).
+- **Typing helpers:** `ListContinuation`, an `InputTransformation`, continues a `-`, `*`, `+`, `1.` or `1)` item when a
+  line break is typed in one and removes the bullet of an empty item, which ends the list (not in the multiple choice
+  card's wrong answers, one per line). On a phone the field turns sentence capitalisation off while the cursor is
+  right after `\`, inside a formula or code span, or after a `\(` / `\[` / `$$` not yet closed in its paragraph
+  (`MarkdownEdits.isTexOrCode`). Changing the keyboard options restarts the input session, which is why the computer,
+  whose keyboard capitalises nothing by itself, never switches; whether every phone keyboard takes the restart
+  smoothly is part of the device check.
+- **The note editor:** `NoteEditorUiState.front` / `back` / `wrong` are `TextFieldState`s created with the ViewModel's
+  state and kept by it, so text and history outlive a configuration change as before (nothing of the text was ever
+  in `SavedStateHandle`). The text-changed actions are gone; the ViewModel writes the cloze, attachments, a loaded
+  note and the cleared form into the states, and clears their history after loading or adding a note.
+  `EditorField.Wrong` is new (the wrong answers take the toolbar and attachments).
+- **Preview:** a narrow window pins a collapsible preview (`PinnedPreview`) under the field edited last, showing its
+  side (the back field → back, every other field → front); folded stays folded as it moves. A wide window
+  (`LocalWindowLayout.wide`) shows the editor and the preview side by side, each scrolling on its own; the preview
+  turns to the side of the field edited last and can still be turned by hand.
+- **Smart Extract's queue edit** uses two `CardTextField`s and the toolbar (cloze for cloze cards, no attachments). The
+  queue keeps strings, so `rememberCardTextState` bridges: it reports each change and takes a new value it didn't
+  produce (a regenerated card) as its text.
+- **Co-Author has no card-text field.** Its suggestions are added or discarded, not edited, and its message box is a
+  chat message sent as plain text, so it keeps its field. A field for editing a suggestion would use `CardTextField`.
+- **Tests:** `MarkdownSpansTest` (`:core:model`), `MarkdownEditsTest` and `HighlightPlanTest` (`:core:ui` `commonTest`),
+  `CardTextFieldKeysTest` (`desktopTest`: the four keys, undo and redo by key and by button without losing the focus,
+  Enter in a list), `NoteEditorScreenTest` (Robolectric: the toolbar appears with the focus and acts on the right
+  field, the pinned preview follows and stays folded, the cloze button), `NoteEditorViewModelTest` on the states.
+  Screenshots: `create_editor_choice` re-recorded (fields now use the card field), `create_editor_highlight_{light,dark}`
+  and `create_editor_wide_light` are new.

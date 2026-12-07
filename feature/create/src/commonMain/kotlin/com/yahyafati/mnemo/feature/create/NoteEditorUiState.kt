@@ -1,6 +1,6 @@
 package com.yahyafati.mnemo.feature.create
 
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldState
 import com.yahyafati.mnemo.core.model.CardSides
 import com.yahyafati.mnemo.core.model.MultipleChoice
 import com.yahyafati.mnemo.core.model.NoteKind
@@ -13,16 +13,18 @@ data class NoteEditorUiState(
     val decks: List<DeckOption> = emptyList(),
     val deckId: String? = null,
     val kind: NoteKind = NoteKind.Basic,
-    // TextFieldValue, not String: the cloze shortcut and attachments need the selection.
-    val front: TextFieldValue = TextFieldValue(),
-    val back: TextFieldValue = TextFieldValue(),
+    // The card fields' own state (editing roadmap E6): text, selection and undo history. The fields edit it directly;
+    // the ViewModel reads it and writes the cloze, attachments, a loaded note and a cleared form into it. Reads of
+    // the text below are snapshot reads, so a screen that shows them follows the typing.
+    val front: TextFieldState = TextFieldState(),
+    val back: TextFieldState = TextFieldState(),
     /** Multiple choice: the wrong answers, one per line. */
-    val wrong: TextFieldValue = TextFieldValue(),
+    val wrong: TextFieldState = TextFieldState(),
     /** An optional mnemonic or hint, revealed on request while studying. */
     val hint: String = "",
     val tags: List<String> = emptyList(),
     val tagInput: String = "",
-    /** The field an attachment goes into: the one focused last. */
+    /** The field focused last: attachments and the toolbar act on it, and the preview shows its side. */
     val target: EditorField = EditorField.Front,
     /** An attachment is being copied into media storage. */
     val attaching: Boolean = false,
@@ -37,7 +39,19 @@ data class NoteEditorUiState(
     val closeRequested: Boolean = false,
 ) {
     val fields: List<String>
-        get() = if (kind == NoteKind.MultipleChoice) listOf(front.text, back.text, wrong.text) else listOf(front.text, back.text)
+        get() = if (kind == NoteKind.MultipleChoice) {
+            listOf(front.text.toString(), back.text.toString(), wrong.text.toString())
+        } else {
+            listOf(front.text.toString(), back.text.toString())
+        }
+
+    /** The card field [field] is, or null for the hint (plain text, no toolbar). */
+    fun stateOf(field: EditorField): TextFieldState? = when (field) {
+        EditorField.Front -> front
+        EditorField.Back -> back
+        EditorField.Wrong -> wrong
+        EditorField.Hint -> null
+    }
 
     /** How many cards the note makes as written. */
     val cardCount: Int get() = kind.cardOrdinals(fields).size
@@ -48,7 +62,7 @@ data class NoteEditorUiState(
             front.text.isBlank() -> EditorProblem.EmptyFront
             kind in ANSWER_REQUIRED && back.text.isBlank() -> EditorProblem.EmptyBack
             kind == NoteKind.Cloze && cardCount == 0 -> EditorProblem.NoCloze
-            kind == NoteKind.MultipleChoice && MultipleChoice.wrongAnswers(wrong.text, back.text).isEmpty() -> EditorProblem.NoWrongAnswers
+            kind == NoteKind.MultipleChoice && MultipleChoice.wrongAnswers(wrong.text.toString(), back.text.toString()).isEmpty() -> EditorProblem.NoWrongAnswers
             else -> null
         }
 
@@ -68,8 +82,15 @@ data class DeckOption(val id: String, val path: String, val cardCount: Int = 0)
 
 enum class EditorProblem { NoDeck, EmptyFront, EmptyBack, NoCloze, NoWrongAnswers }
 
-/** The editor's text fields that take attachments. */
-enum class EditorField { Front, Back, Hint }
+/** The editor's text fields that take attachments and the toolbar. */
+enum class EditorField {
+    Front,
+    Back,
+
+    /** A multiple choice card's wrong answers. */
+    Wrong,
+    Hint,
+}
 
 /** What a picked file is attached as. */
 enum class AttachmentKind { Image, Audio }
@@ -79,15 +100,9 @@ sealed interface NoteEditorAction {
 
     data class SelectKind(val kind: NoteKind) : NoteEditorAction
 
-    data class FrontChanged(val value: TextFieldValue) : NoteEditorAction
-
-    data class BackChanged(val value: TextFieldValue) : NoteEditorAction
-
-    data class WrongChanged(val value: TextFieldValue) : NoteEditorAction
-
     data class HintChanged(val value: String) : NoteEditorAction
 
-    /** [field] got focus: attachments go there from now on. */
+    /** [field] got focus: attachments and the toolbar go there from now on. */
     data class FieldFocused(val field: EditorField) : NoteEditorAction
 
     /** Attach the file at [uri] (picked by the user) to the target field. */

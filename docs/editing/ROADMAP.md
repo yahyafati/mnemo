@@ -314,6 +314,16 @@ in-house as written; no dependency is added.
 on Android and the desktop; the toolbar and keys are covered by Compose tests (`androidHostTest` and a desktop test
 for the keys); `create_editor_*` screenshots are re-recorded; `DesktopAppTest`'s editor path still passes.
 
+**Status (2026-12-07):** built; open: the check on a real phone's keyboard (`qa.md` §1.7) and the desktop pass
+(`docs/desktop/qa.md` §5.6). As built (ADR 0016 "As built (E6)"): `Markdown.spans` (`:core:model`, the parser's own
+tokens with their offsets), `CardTextField` / `MarkdownHighlight` / `MarkdownToolbar` / `MarkdownEdits` in
+`:core:ui/editor`, `NoteEditorUiState`'s fields are `TextFieldState`s held by the ViewModel, the preview is pinned
+under the field edited last on a narrow window and beside the editor on a wide one, and the keys are
+`Shortcuts.Bold` / `Italic` / `InlineMath` (⌘⇧M) / `DisplayMath` (⌘⇧D). **Co-Author has no card-text field** (its
+suggestions are added or discarded, not edited, and its message box is a chat message), so it keeps its field. Tests:
+`MarkdownSpansTest`, `MarkdownEditsTest`, `HighlightPlanTest`, `CardTextFieldKeysTest` (desktop), `NoteEditorScreenTest`
+(Robolectric); new screenshots `create_editor_highlight_{light,dark}` and `create_editor_wide_light`.
+
 ---
 
 ## E7: Help with typing math

@@ -27,6 +27,14 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.FormatBold
+import androidx.compose.material.icons.outlined.FormatItalic
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Insights
@@ -233,4 +241,14 @@ object MnemoIcons {
     val Timelapse: ImageVector = Icons.Outlined.Timelapse
     val TrendingDown: ImageVector = Icons.AutoMirrored.Outlined.TrendingDown
     val Upcoming: ImageVector = Icons.Outlined.Upcoming
+
+    // Card text editor (editing roadmap E6)
+    val Bold: ImageVector = Icons.Outlined.FormatBold
+    val Italic: ImageVector = Icons.Outlined.FormatItalic
+    val Code: ImageVector = Icons.Outlined.Code
+    val BulletList: ImageVector = Icons.AutoMirrored.Outlined.FormatListBulleted
+    val NumberedList: ImageVector = Icons.Outlined.FormatListNumbered
+    val Formula: ImageVector = Icons.Outlined.Functions
+    val DisplayFormula: ImageVector = Icons.Outlined.Calculate
+    val Redo: ImageVector = Icons.AutoMirrored.Outlined.Redo
 }

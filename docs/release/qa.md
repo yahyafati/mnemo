@@ -138,6 +138,26 @@ then study them on a phone of normal width (debug or release).
       `MNEMO_DOLLAR_AUDIT=<folder, mnemo.db or backup .zip> ./gradlew :core:data:desktopTest --tests "*DollarMathAudit*" --rerun`
       (report in `core/data/build/reports/dollar-audit.txt`).
 
+### 1.7 The card editor on a phone keyboard (editing roadmap E6, ADR 0016)
+
+On a phone with Gboard, and on a Samsung phone with the Samsung keyboard if you have one (debug or release):
+
+- [ ] **Toolbar:** Create › Manual. Tap Front: a row of buttons sits on top of the keyboard. Select a word and press
+      Bold, then Bold again (it unwraps); Undo and Redo step through it. The keyboard never closes and the selection
+      stays while you press buttons. Tap Back: the buttons now act on Back. Close the keyboard: the row goes.
+- [ ] **Cloze note:** select a word, press the cloze button (first after Redo): `{{c1::word}}`, then `{{c2::…}}`.
+- [ ] **Math:** press Formula and type `\frac{a}{b}` after a full stop (`Done. `): it stays `\frac`, not `\Frac`. Type
+      a new sentence after the formula: it starts with a capital again. Note any keyboard that flickers, drops a
+      letter or loses its suggestions when the cursor moves into or out of a formula (the field restarts its input
+      session there).
+- [ ] **Lists:** type `- milk`, Enter: `- ` is there; type `eggs`, Enter, Enter: the empty bullet goes. In a multiple
+      choice card's wrong answers, Enter just starts a new line.
+- [ ] **Highlighting:** clozes are tinted, TeX is in a monospace font, `**` and bullets are greyed, an attached image's
+      `media:` reference is a short chip. Saved cards show exactly what was typed (open one in the browser).
+- [ ] **Preview:** the preview sits under the field you are editing and shows its side (Back → the answer); fold it,
+      move to another field: it stays folded. On a tablet or unfolded foldable, the preview is beside the editor.
+- [ ] **Smart Extract:** edit a queued card: the same toolbar and field; Regenerate replaces the text.
+
 ## 2. Providers and Smart Extract (Phases 3–4)
 
 Use your own keys. **Never** paste a key into an issue, a log, or this file.

@@ -56,6 +56,9 @@
     <string name="feature_create_preview">Live preview</string>
     <string name="feature_create_preview_front">Front</string>
     <string name="feature_create_preview_back">Back</string>
+    <string name="feature_create_preview_side">%1$s · %2$s</string>
+    <string name="feature_create_preview_show">Show the preview</string>
+    <string name="feature_create_preview_hide">Hide the preview</string>
     <string name="feature_create_close">Close</string>
 
     <string name="feature_create_mode_smart">Smart Extract</string>
