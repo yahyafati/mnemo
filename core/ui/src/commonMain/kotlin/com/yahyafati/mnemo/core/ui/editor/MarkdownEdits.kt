@@ -147,11 +147,15 @@ object MarkdownEdits {
         // An opening delimiter not closed yet in this paragraph: the formula is being typed.
         val paragraph = source.lastIndexOf("\n\n", cursor - 1).let { if (it < 0) 0 else it + 2 }
         val before = source.substring(paragraph, cursor)
+        // A delimiter written inside code (`` `\(` ``) opens nothing.
+        fun positions(delimiter: String) = Regex.fromLiteral(delimiter).findAll(before).map { it.range.first }
+            .filter { at -> spans.none { it.kind == Markdown.SpanKind.Code && paragraph + at >= it.start && paragraph + at < it.end } }
+            .toList()
         val open = OPEN_CLOSE.mapNotNull { (open, close) ->
-            before.lastIndexOf(open).takeIf { it >= 0 && before.indexOf(close, it + open.length) < 0 }?.let { it to open }
+            positions(open).lastOrNull()?.takeIf { before.indexOf(close, it + open.length) < 0 }?.let { it to open }
         }.toMutableList()
-        val dollars = DOUBLE_DOLLAR.findAll(before).toList()
-        if (dollars.size % 2 == 1) open += dollars.last().range.first to "$$"
+        val dollars = positions("$$")
+        if (dollars.size % 2 == 1) open += dollars.last() to "$$"
         val (at, opener) = open.maxByOrNull { it.first } ?: return null
         val start = paragraph + at + opener.length
         return Formula(source.substring(start, cursor), opener in DISPLAY_OPENERS, start, cursor)

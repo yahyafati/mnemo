@@ -167,6 +167,9 @@ class MarkdownEditsTest {
         assertNull(formula("costs \$5|"))
         assertNull(formula("`\\(x|\\)`"))
         assertNull(formula("```\n\$\$x|\n```"))
+        // A delimiter shown as code earlier in the paragraph opens nothing.
+        assertNull(formula("Type `\\(` to start a formula. Then |"))
+        assertEquals("y", formula("Type `\\(` then \\(y|")?.tex)
         assertNull(formula("Done. |"))
         assertNull(formula("|"))
     }
