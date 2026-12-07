@@ -370,6 +370,16 @@ Tests: `MarkdownEditsTest`, `MathAssistTest` (Robolectric), `FormulaPreviewDeskt
 
 **Done when** the exit checks pass, the owner's QA rows are filled, and the release is tagged.
 
+**Status (2026-12-07):** built; open: the owner's rows and the tag. As built (ADR 0016 "As built (E8)"): `qa.md` §1.6
+gained a release-build note and a tablet check, and its results log rows for every E1–E7 check, the tablet, the
+`$` math card and the two audits (the Anki fixtures' audit is filled in from E4); `docs/desktop/qa.md` §2.3 gained the
+cut, long-formula (touchpad, Shift + wheel, mouse drag) and `$` checks, and its log rows for those, the viewer and
+§5.6. Card syntax has no help page of its own: `README.md`'s feature list now names `$…$`, `\(…\)`, `$$…$$`, `\[…\]`
+and `\$` (the editor's hint already did since E4); `docs/sync/help.md` is unchanged, since nothing in sync changed.
+`CLAUDE.md` has the 1.2.0 pieces (project state, the `$` rule under "Data and scheduling", "Long formulas" under the
+platform seams; "Card text fields" since E6). `mnemo.versionName=1.2.0`, `mnemo.versionCode=3`, `changelogs/3.txt`.
+This roadmap stays until the owner's checks are in, then goes like the earlier ones.
+
 ---
 
 ## Order and size

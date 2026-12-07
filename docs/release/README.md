@@ -39,6 +39,10 @@ Mnemo is GPL-3.0-or-later and free (ADR 0009). The source of a release is the pu
   in the Actions secrets and the fingerprint in `MNEMO_CERT_SHA256` ([signing.md](signing.md)); decide to reuse the
   key as Play's app-signing key (only possible at the first Play upload); the install-over test on a phone.
 - **First runs:** `ci.yml` and `release.yml` (by hand) on GitHub, fixing what the first Windows/macOS/Linux run finds.
+- **1.2.0 (card editing and math, ADR 0016):** [qa.md](qa.md) §1.6–1.8 on a phone, a tablet and the Gboard and
+  Samsung keyboards (on the release build), the `$` audit of a phone backup and the desktop data folder (§1.6),
+  [`../desktop/qa.md`](../desktop/qa.md) §2.3 and §5.6; then tag `v1.2.0` and remove
+  [`../editing/ROADMAP.md`](../editing/ROADMAP.md).
 - **Hardware passes:** [qa.md](qa.md) on a phone (frame rate, TTS, dictation, widget, airplane mode, real sources),
   [`../desktop/qa.md`](../desktop/qa.md) on Windows, macOS and Linux, [`../sync/qa.md`](../sync/qa.md) with a real
   Drive account and a Nextcloud, plus Android sync battery and data figures.

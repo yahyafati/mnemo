@@ -1,7 +1,11 @@
 # R8 rules, merged by AGP from every file in src/main/keepRules.
 # See https://d.android.com/r/tools/r8/keep-rules
 
-# The math renderer's WebView calls this from JavaScript (MnemoCard.onHeight).
--keepclassmembers class com.yahyafati.mnemo.core.ui.card.web.android.HeightBridge {
+# The math renderer's WebViews call these from JavaScript (CardHtml.BRIDGE: onHeight, onScrollers, onFormulas, and the
+# formula viewer's onSize). AGP's default rules keep every @JavascriptInterface method too; this names them on purpose.
+-keepclassmembers class com.yahyafati.mnemo.core.ui.card.web.android.CardBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.yahyafati.mnemo.core.ui.card.web.android.FormulaBridge {
     @android.webkit.JavascriptInterface <methods>;
 }

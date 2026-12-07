@@ -1,6 +1,6 @@
 # ADR 0016: Card editing and `$` math
 
-- **Status:** Accepted (2026-12-06). The owner agreed to the roadmap's proposed defaults (every point marked
+- **Status:** Accepted (2026-12-06); built for 1.2.0 (2026-12-07), the owner's device checks open (E8). The owner agreed to the roadmap's proposed defaults (every point marked
   **(owner)**) and chose the preview pinned under the field on a phone. "As found (E0)" is what the reproductions
   showed; "As found (E5)" is why no third-party editor was adopted.
 - **Date:** 2026-12-06
@@ -483,3 +483,23 @@ is the desktop pass (`docs/desktop/qa.md` §5.6).
   typed, prices, code; `insertTex`), `MathAssistTest` (Robolectric: the row and the preview follow the cursor into
   and out of a formula, keys keep the focus, the Greek page, one undo step), `FormulaPreviewDesktopTest` (the
   JLaTeXMath picture under the field, no row on a computer; new screenshot `editor_formula_preview_light`).
+
+## As built (E8)
+
+QA and release 1.2.0. The device and desktop rows are the owner's; nothing here was checked on a real phone.
+
+- **R8:** `rules.keep` still named `HeightBridge`, which E2 renamed to `CardBridge`. Release builds kept working only
+  because AGP's default rules keep every `@JavascriptInterface` method. The rule now names `CardBridge` and
+  `FormulaBridge`.
+- **Runbooks:** `docs/release/qa.md` §1.6 asks for the last pass on the release build, so R8 is part of the check, and
+  adds a tablet or foldable check;
+  its results log has a row for every check of §1.6–1.8 and for each audit. `docs/desktop/qa.md` §2.3 checks that no
+  formula is cut, that a long formula scrolls by touchpad, Shift + wheel and mouse drag without moving the card, and
+  the `$` card; its log has rows for those, the viewer and §5.6.
+- **Old cards (the defaults' second row):** no migration. The Anki fixtures have no `$` (`DollarMathAuditTest`); the
+  audit of real collections is the owner's (`qa.md` §1.6). The changelog says that a pair of loose `$` may now show as
+  math and that `\$` keeps a dollar sign.
+- **Help:** there is no separate card-syntax page; `README.md` names the math delimiters and `\$`, and the editor's
+  hint names `$math$` and `\$` (E4). Sync help is unchanged.
+- **Release:** `mnemo.versionName=1.2.0`, `mnemo.versionCode=3`, `fastlane/.../changelogs/3.txt`. The tag is the
+  owner's.

@@ -35,7 +35,9 @@ three things:
 - **Study with FSRS-6.** A pure-Kotlin port of py-fsrs 6, with undo, and an on-device optimizer
   that fits the algorithm to your own review history.
 - **Card types.** Basic, Basic + Reversed, Cloze, Type-in and Multiple choice, with Markdown,
-  images, LaTeX math (KaTeX), code, audio, text-to-speech and hints.
+  images, LaTeX math, code, audio, text-to-speech and hints. Math is `$x^2$` or `\(x^2\)` in a line and
+  `$$…$$` or `\[…\]` on a line of its own; write `\$` for a dollar sign (`$5 and $10` stay prices). The editor
+  has a formatting toolbar, highlighting and a live preview; a long formula scrolls sideways and opens full screen.
 - **Decks.** Nested `Parent::Child` decks, tags, exam countdowns, a card browser and a
   home-screen widget.
 - **Anki interop.** Import and export `.apkg` / `.colpkg` with review history and media.

@@ -109,7 +109,8 @@ Do this on **Pixel Launcher and Samsung One UI**, both light and dark, and on th
 
 The samples are `MathSamples` (`core/ui/src/commonTest/.../card/samples/MathSamples.kt`). Make one Basic note per
 sample with the sample's text on both sides (each formula appears in a sentence and again as the card's last line),
-then study them on a phone of normal width (debug or release).
+then study them on a phone of normal width (debug or release; the last pass before 1.2.0 on the release build, which
+also checks that R8 keeps the page's bridge: buttons, scrolling and the viewer would silently stop working without it).
 
 - [ ] **Cut formulas (problem 4):** for each sample, on the prompt and the revealed answer, note any formula whose
       bottom (or top) is cut. E0's emulator run cut only the `\underbrace` label on the answer's last line; since E1
@@ -137,6 +138,10 @@ then study them on a phone of normal width (debug or release).
       renders a `$…$` as math; a high count reopens the migration question in ADR 0016:
       `MNEMO_DOLLAR_AUDIT=<folder, mnemo.db or backup .zip> ./gradlew :core:data:desktopTest --tests "*DollarMathAudit*" --rerun`
       (report in `core/data/build/reports/dollar-audit.txt`).
+- [ ] **Tablet (E1–E3):** the cut-formula, sideways-drag and viewer checks above again on a 10" tablet or an unfolded
+      foldable (real or emulator, API 35), in portrait and landscape, with the card beside its answer where the layout
+      puts it there: a formula that fits the wide card has no fade (and no expand button unless it is taller than 120 dp), `long_display` still scrolls
+      and opens, and unfolding or rotating mid-study keeps the card, its side and the viewer if it is open.
 
 ### 1.7 The card editor on a phone keyboard (editing roadmap E6, ADR 0016)
 
@@ -333,6 +338,14 @@ Build = `versionName (versionCode)` and how it was installed.
 | 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: the card reports the long display and wide inline formulas (twice each, not the matrix) with their TeX and puts four buttons; a button opens its formula; the viewer's page is 1,322 × 71 dp, the fitted formula spans the window, 4× zoom draws it sharp (ink 54 → 198 px high) |
 | 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: as on API 35 (a 1,332 × 71 dp page); `KatexHeightTest` and `KatexSwipeTest` still pass with E3 on both emulators |
 | 1.6 Math samples on a real phone (owner) | | | | | |
+| 1.6 Math samples on a tablet or foldable (owner) | | | | | |
+| 1.6 `$…$` math and imported prices (owner) | | | | | |
+| 1.6 `$` audit, Anki fixtures (`DollarMathAuditTest`) | JVM | — | 1.1.0 + E4, `:core:anki:test` | ✅ | E4, 2026-12-06: the fixtures have no `$`; no note renders differently |
+| 1.6 `$` audit, phone backup `.zip` (owner; notes listed: ) | | | | | |
+| 1.6 `$` audit, desktop data folder (owner; notes listed: ) | | | | | |
+| 1.7 Editor, Gboard (owner) | | | | | |
+| 1.7 Editor, Samsung keyboard (owner) | | | | | |
+| 1.8 Symbol row and formula preview (owner) | | | | | |
 | 2 Test connection, hosted | | | | | |
 | 2 Test connection, local | | | | | |
 | 2 Smart Extract 1,000 words < 30 s | | | | | |
