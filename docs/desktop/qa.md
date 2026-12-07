@@ -271,6 +271,17 @@ Without touching the mouse or trackpad, on each OS: import a deck (`⌘/Ctrl+O`)
       released by the OS). `counts` says integrity `ok`.
 - [ ] Two **different** users on one computer each get their own collection and their own keychain entry.
 
+### 5.6 The card editor (editing roadmap E6)
+
+- [ ] The formatting toolbar sits above the Front field; its tooltips name the keys. Clicking a button keeps the
+      cursor and selection in the field you were typing in.
+- [ ] `⌘/Ctrl+B`, `⌘/Ctrl+I`, `⌘/Ctrl+Shift+M` (formula), `⌘/Ctrl+Shift+D` (formula on its own line) wrap the
+      selection, and a second press unwraps it; `⌘/Ctrl+Shift+C` makes a cloze. `⌘/Ctrl+Z` and `⌘Shift+Z` / `Ctrl+Y`
+      undo and redo, also after a toolbar button. The `?` sheet lists the four new keys.
+- [ ] Enter in a `- ` or `1. ` line continues the list; Enter on an empty item ends it.
+- [ ] The preview is beside the editor and turns to the side of the field you click into.
+- [ ] Touchpad scrolling of a long formula in the preview and while studying still scrolls it sideways (E2).
+
 ## 6. Network off
 
 Turn Wi-Fi and Ethernet off (or block the app in the firewall). Then a **cold** start.

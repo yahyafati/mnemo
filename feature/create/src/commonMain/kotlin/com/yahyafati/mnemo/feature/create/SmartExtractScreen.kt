@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.yahyafati.mnemo.core.data.repository.PageReadFailure
 import com.yahyafati.mnemo.core.designsystem.component.MnemoButton
 import com.yahyafati.mnemo.core.designsystem.component.MnemoButtonStyle
 import com.yahyafati.mnemo.core.designsystem.component.MnemoChip
@@ -71,7 +73,6 @@ import com.yahyafati.mnemo.core.designsystem.component.clickCursor
 import com.yahyafati.mnemo.core.designsystem.icon.MnemoIcons
 import com.yahyafati.mnemo.core.designsystem.platform.LocalPlatformCapabilities
 import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
-import com.yahyafati.mnemo.core.data.repository.PageReadFailure
 import com.yahyafati.mnemo.core.domain.GeneratedCardProblem
 import com.yahyafati.mnemo.core.model.AiCapabilities
 import com.yahyafati.mnemo.core.model.AiEndpoint
@@ -80,15 +81,15 @@ import com.yahyafati.mnemo.core.model.AiRoute
 import com.yahyafati.mnemo.core.model.AiTask
 import com.yahyafati.mnemo.core.model.CardArchetype
 import com.yahyafati.mnemo.core.model.ChapterKind
+import com.yahyafati.mnemo.core.model.ContextSummary
 import com.yahyafati.mnemo.core.model.DictationProblem
 import com.yahyafati.mnemo.core.model.DisclosureStep
-import com.yahyafati.mnemo.core.model.ContextSummary
 import com.yahyafati.mnemo.core.model.ExtractDensity
 import com.yahyafati.mnemo.core.model.ExtractOptions
-import com.yahyafati.mnemo.core.model.Overlap
 import com.yahyafati.mnemo.core.model.FigureSide
 import com.yahyafati.mnemo.core.model.GeneratedCard
 import com.yahyafati.mnemo.core.model.NoteKind
+import com.yahyafati.mnemo.core.model.Overlap
 import com.yahyafati.mnemo.core.model.PageRangeError
 import com.yahyafati.mnemo.core.model.PdfInfo
 import com.yahyafati.mnemo.core.model.PdfQuality
@@ -104,6 +105,11 @@ import com.yahyafati.mnemo.core.ui.ai.aiFailureText
 import com.yahyafati.mnemo.core.ui.card.CardFace
 import com.yahyafati.mnemo.core.ui.card.MediaFileImage
 import com.yahyafati.mnemo.core.ui.deck.DeckEditorDialog
+import com.yahyafati.mnemo.core.ui.editor.CardTextField
+import com.yahyafati.mnemo.core.ui.editor.MarkdownEdits
+import com.yahyafati.mnemo.core.ui.editor.MarkdownToolbar
+import com.yahyafati.mnemo.core.ui.editor.applyEdit
+import com.yahyafati.mnemo.core.ui.editor.rememberCardTextState
 import com.yahyafati.mnemo.core.ui.files.fileDropTarget
 import com.yahyafati.mnemo.core.ui.files.rememberFilePicker
 import com.yahyafati.mnemo.core.ui.permission.AppPermission
@@ -119,6 +125,7 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_accept_into
 import com.yahyafati.mnemo.feature.create.resources.feature_create_accept_no_deck
 import com.yahyafati.mnemo.feature.create.resources.feature_create_accepted
 import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced
+import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced_context_off
 import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced_examples_kept
 import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced_hide
 import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced_overlap_always
@@ -158,6 +165,18 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_card_number
 import com.yahyafati.mnemo.feature.create.resources.feature_create_card_page
 import com.yahyafati.mnemo.feature.create.resources.feature_create_card_page_open
 import com.yahyafati.mnemo.feature.create.resources.feature_create_card_regenerate
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_auto
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_auto_hint
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_done
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_edit
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_hide
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_hint
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_label
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_off
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_off_hint
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_show
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_summary
+import com.yahyafati.mnemo.feature.create.resources.feature_create_context_title
 import com.yahyafati.mnemo.feature.create.resources.feature_create_density
 import com.yahyafati.mnemo.feature.create.resources.feature_create_density_balanced
 import com.yahyafati.mnemo.feature.create.resources.feature_create_density_comprehensive
@@ -334,28 +353,15 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_source_unreac
 import com.yahyafati.mnemo.feature.create.resources.feature_create_source_unsupported
 import com.yahyafati.mnemo.feature.create.resources.feature_create_source_words
 import com.yahyafati.mnemo.feature.create.resources.feature_create_stop
-import com.yahyafati.mnemo.feature.create.resources.feature_create_text
-import com.yahyafati.mnemo.feature.create.resources.feature_create_type_basic
-import com.yahyafati.mnemo.feature.create.resources.feature_create_type_cloze
-import com.yahyafati.mnemo.feature.create.resources.feature_create_advanced_context_off
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_auto
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_auto_hint
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_done
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_edit
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_hide
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_hint
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_label
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_off
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_off_hint
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_show
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_summary
-import com.yahyafati.mnemo.feature.create.resources.feature_create_context_title
 import com.yahyafati.mnemo.feature.create.resources.feature_create_summarizing
 import com.yahyafati.mnemo.feature.create.resources.feature_create_summary_failed
 import com.yahyafati.mnemo.feature.create.resources.feature_create_summary_skip
+import com.yahyafati.mnemo.feature.create.resources.feature_create_text
+import com.yahyafati.mnemo.feature.create.resources.feature_create_type_basic
+import com.yahyafati.mnemo.feature.create.resources.feature_create_type_cloze
+import java.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
 
 /**
  * Smart Extract (`design/ai-card-creator.html`): the source and options card, then the review
@@ -1814,6 +1820,43 @@ private fun QueueHeader(uiState: SmartExtractUiState, onAction: (SmartExtractAct
     }
 }
 
+/**
+ * A queued card's two fields while it is edited (editing roadmap E6): card fields with the toolbar above them, acting
+ * on the one focused last. The queue keeps the text as strings, so each field reports its changes; the undo history
+ * lasts while the card is open.
+ */
+@Composable
+private fun QueueCardFields(card: GeneratedCard, isCloze: Boolean, onAction: (SmartExtractAction) -> Unit) {
+    val front = rememberCardTextState(card.front) { onAction(SmartExtractAction.EditFront(card.id, it)) }
+    val back = rememberCardTextState(card.back) { onAction(SmartExtractAction.EditBack(card.id, it)) }
+    var active by remember { mutableStateOf(front) }
+    MarkdownToolbar(
+        state = active,
+        onCloze = if (isCloze) ({ front.applyEdit(MarkdownEdits::cloze) }) else null,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    CardTextField(
+        state = front,
+        label = stringResource(if (isCloze) Res.string.feature_create_text else Res.string.feature_create_front),
+        textStyle = MnemoTheme.typography.studyPromptCompact,
+        minLines = 1,
+        colors = editorFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { if (it.isFocused) active = front },
+    )
+    CardTextField(
+        state = back,
+        label = stringResource(if (isCloze) Res.string.feature_create_extra else Res.string.feature_create_back),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        minLines = 1,
+        colors = editorFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { if (it.isFocused) active = back },
+    )
+}
+
 /** One proposed card: shown as it will be studied, or as two fields while editing. */
 @Composable
 internal fun ReviewCard(
@@ -1889,24 +1932,7 @@ internal fun ReviewCard(
             if (item.regenerating) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             if (editing) {
-                OutlinedTextField(
-                    value = card.front,
-                    onValueChange = { onAction(SmartExtractAction.EditFront(card.id, it)) },
-                    label = { Text(stringResource(if (isCloze) Res.string.feature_create_text else Res.string.feature_create_front)) },
-                    textStyle = MnemoTheme.typography.studyPromptCompact,
-                    shape = MaterialTheme.shapes.small,
-                    colors = editorFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = card.back,
-                    onValueChange = { onAction(SmartExtractAction.EditBack(card.id, it)) },
-                    label = { Text(stringResource(if (isCloze) Res.string.feature_create_extra else Res.string.feature_create_back)) },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    shape = MaterialTheme.shapes.small,
-                    colors = editorFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                QueueCardFields(card, isCloze, onAction)
             } else {
                 CardFace(sides = card.sides, revealed = true)
             }

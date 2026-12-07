@@ -25,23 +25,27 @@ import com.yahyafati.mnemo.core.ui.keyboard.Shortcut
 import com.yahyafati.mnemo.core.ui.keyboard.Shortcuts
 import com.yahyafati.mnemo.shell.resources.Res
 import com.yahyafati.mnemo.shell.resources.shortcuts_back
+import com.yahyafati.mnemo.shell.resources.shortcuts_bold
 import com.yahyafati.mnemo.shell.resources.shortcuts_close
 import com.yahyafati.mnemo.shell.resources.shortcuts_cloze
+import com.yahyafati.mnemo.shell.resources.shortcuts_display_math
 import com.yahyafati.mnemo.shell.resources.shortcuts_edit_note
-import com.yahyafati.mnemo.shell.resources.shortcuts_open_formula
 import com.yahyafati.mnemo.shell.resources.shortcuts_find
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_anywhere
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_editing
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_pdf
 import com.yahyafati.mnemo.shell.resources.shortcuts_group_studying
 import com.yahyafati.mnemo.shell.resources.shortcuts_import
+import com.yahyafati.mnemo.shell.resources.shortcuts_inline_math
+import com.yahyafati.mnemo.shell.resources.shortcuts_italic
 import com.yahyafati.mnemo.shell.resources.shortcuts_new_note
+import com.yahyafati.mnemo.shell.resources.shortcuts_open_formula
+import com.yahyafati.mnemo.shell.resources.shortcuts_or
 import com.yahyafati.mnemo.shell.resources.shortcuts_pdf_move
 import com.yahyafati.mnemo.shell.resources.shortcuts_pdf_tick
 import com.yahyafati.mnemo.shell.resources.shortcuts_pdf_turn
 import com.yahyafati.mnemo.shell.resources.shortcuts_pdf_view
 import com.yahyafati.mnemo.shell.resources.shortcuts_pdf_zoom
-import com.yahyafati.mnemo.shell.resources.shortcuts_or
 import com.yahyafati.mnemo.shell.resources.shortcuts_rate
 import com.yahyafati.mnemo.shell.resources.shortcuts_reveal
 import com.yahyafati.mnemo.shell.resources.shortcuts_save_note
@@ -101,6 +105,10 @@ private val shortcutGroups: List<ShortcutGroup> = listOf(
         listOf(
             ShortcutRow(Res.string.shortcuts_save_note, listOf(Shortcuts.Save.label())),
             ShortcutRow(Res.string.shortcuts_cloze, listOf(Shortcuts.Cloze.label())),
+            ShortcutRow(Res.string.shortcuts_bold, listOf(Shortcuts.Bold.label())),
+            ShortcutRow(Res.string.shortcuts_italic, listOf(Shortcuts.Italic.label())),
+            ShortcutRow(Res.string.shortcuts_inline_math, listOf(Shortcuts.InlineMath.label())),
+            ShortcutRow(Res.string.shortcuts_display_math, listOf(Shortcuts.DisplayMath.label())),
         ),
     ),
 )

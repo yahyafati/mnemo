@@ -56,6 +56,10 @@
     <string name="shortcuts_open_formula">Show a long formula full screen</string>
     <string name="shortcuts_save_note">Add the card</string>
     <string name="shortcuts_cloze">Turn the selected text into a cloze</string>
+    <string name="shortcuts_bold">Bold</string>
+    <string name="shortcuts_italic">Italic</string>
+    <string name="shortcuts_inline_math">Formula</string>
+    <string name="shortcuts_display_math">Formula on its own line</string>
 
     <string name="drop_to_open">Drop a deck (.apkg, .colpkg) to import it, or a backup (.zip) to restore it</string>
     <string name="message_backup_done">Backup saved</string>

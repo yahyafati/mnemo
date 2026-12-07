@@ -67,4 +67,18 @@
     <string name="core_ui_ai_problem_invalid">the answer isn't OpenAI-compatible</string>
     <string name="core_ui_ai_problem_images_not_accepted">the model didn't accept the images. Choose a model that reads images (Settings › AI providers › Check images)</string>
     <string name="core_ui_ai_problem_unknown">something went wrong</string>
+    <string name="core_ui_editor_toolbar">Formatting</string>
+    <string name="core_ui_editor_undo">Undo</string>
+    <string name="core_ui_editor_redo">Redo</string>
+    <string name="core_ui_editor_bold">Bold</string>
+    <string name="core_ui_editor_italic">Italic</string>
+    <string name="core_ui_editor_code">Code</string>
+    <string name="core_ui_editor_bullets">Bulleted list</string>
+    <string name="core_ui_editor_numbers">Numbered list</string>
+    <string name="core_ui_editor_inline_math">Formula</string>
+    <string name="core_ui_editor_display_math">Formula on its own line</string>
+    <string name="core_ui_editor_cloze">Cloze deletion</string>
+    <string name="core_ui_editor_link">Link</string>
+    <string name="core_ui_editor_image">Image</string>
+    <string name="core_ui_editor_sound">Sound</string>
 </resources>

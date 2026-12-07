@@ -3,7 +3,9 @@ package com.yahyafati.mnemo.feature.create
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldState
+import com.yahyafati.mnemo.core.ui.adaptive.LocalWindowLayout
+import com.yahyafati.mnemo.core.ui.adaptive.WindowLayout
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
@@ -71,14 +73,65 @@ class CreateScreenshotTest {
                     decks = listOf(DeckOption("d", "Neuroscience")),
                     deckId = "d",
                     kind = NoteKind.MultipleChoice,
-                    front = TextFieldValue("Which structure drives fear conditioning?"),
-                    back = TextFieldValue("Amygdala"),
-                    wrong = TextFieldValue("Hippocampus\nCerebellum\nThalamus"),
+                    front = TextFieldState("Which structure drives fear conditioning?"),
+                    back = TextFieldState("Amygdala"),
+                    wrong = TextFieldState("Hippocampus\nCerebellum\nThalamus"),
                     hint = "Almond-shaped",
                     tags = listOf("limbic-system"),
+                    target = EditorField.Wrong,
                 ),
                 onAction = {},
             )
+        }
+    }
+
+    /** Editing roadmap E6: clozes, TeX, Markdown markers and a media reference highlighted, the preview under the field. */
+    @Test
+    fun editorHighlightingLight() = captureRoboImage("src/androidHostTest/screenshots/create_editor_highlight_light.png") {
+        EditorHighlighting(dark = false)
+    }
+
+    @Test
+    fun editorHighlightingDark() = captureRoboImage("src/androidHostTest/screenshots/create_editor_highlight_dark.png") {
+        EditorHighlighting(dark = true)
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun EditorHighlighting(dark: Boolean) {
+        MnemoTheme(darkTheme = dark) {
+            NoteEditorScreen(
+                uiState = NoteEditorUiState(
+                    isLoading = false,
+                    decks = listOf(DeckOption("d", "Calculus")),
+                    deckId = "d",
+                    kind = NoteKind.Cloze,
+                    front = TextFieldState("The **derivative** of \$x^2\$ is {{c1::\\(2x\\)::a function}}.\n- {{c2::\\[\\int_0^1 x\\,dx = \\tfrac12\\]}}"),
+                    back = TextFieldState("![graph](media:${"3f".repeat(32)})\n`power rule`"),
+                    tags = listOf("calculus"),
+                ),
+                onAction = {},
+            )
+        }
+    }
+
+    /** A wide window: the editor and, beside it, the preview of the side of the field edited last (the back). */
+    @Test
+    @Config(qualifiers = "w900dp-h900dp-xhdpi")
+    fun editorWide() = captureRoboImage("src/androidHostTest/screenshots/create_editor_wide_light.png") {
+        CompositionLocalProvider(LocalWindowLayout provides WindowLayout(wide = true)) {
+            MnemoTheme {
+                NoteEditorScreen(
+                    uiState = NoteEditorUiState(
+                        isLoading = false,
+                        decks = listOf(DeckOption("d", "Neuroscience")),
+                        deckId = "d",
+                        front = TextFieldState("Which structure drives fear conditioning?"),
+                        back = TextFieldState("The **amygdala**:\n- basolateral complex\n- central nucleus"),
+                        target = EditorField.Back,
+                    ),
+                    onAction = {},
+                )
+            }
         }
     }
 
