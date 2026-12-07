@@ -1,0 +1,1 @@
+{{c1::Mitochondria}} make {{c2::ATP::energy molecule}}.
