@@ -152,7 +152,13 @@ python3 -m venv /tmp/ankienv && /tmp/ankienv/bin/pip install anki
       move and fit it, the buttons do the same with their tooltips, Esc closes it, and the study keys work again
       after it closes. The `?` sheet lists F.
 - [ ] **Math:** inline and display formulas render (fractions, roots, sums, a matrix) in light and dark; TeX JLaTeXMath
-      can't draw shows as raw source, not as an error or a blank.
+      can't draw shows as raw source, not as an error or a blank. No formula is cut at the bottom, also as a card's
+      last line (the `underbrace` and `fraction_line_end` samples, editing roadmap E1).
+- [ ] **Long formulas (E2):** on the `long_display` and `wide_inline` samples, the edge that has more fades; a touchpad
+      swipe, Shift + wheel and a **mouse drag** on the formula scroll it sideways, the card neither moves nor flips when
+      the mouse is released, and a mouse drag on the text still swipes (Again / Good).
+- [ ] **`$…$` math (E4):** a card with `Solve $x^2 = 4$.` and `A ticket costs $5 and a book $10; \$x\$ is text.`:
+      the formula is typeset, the prices and `$x$` show as text with their dollar signs.
 - [ ] **Images:** a PNG, a JPEG, a large photo and a missing image (the card still shows, with the placeholder).
 - [ ] **Audio:** a card with `[sound:x.mp3]`, `.wav` and `.ogg` plays (listen); "Play card audio automatically" on and off
       behaves; a `.m4a` or `.flac` link shows the message saying the format is not played, instead of silence; switching
@@ -382,6 +388,9 @@ installer's file name and the commit or tag.
 | 2.2 Import 10,000+ cards (time: ) | | | | |
 | 2.3 Study 100 cards | | | | |
 | 2.3 Math, image and audio cards | | | | |
+| 2.3 Formulas not cut, long formulas scroll (touchpad, Shift + wheel, mouse drag) | | | | |
+| 2.3 Formula viewer (button, F, keys, wheel) | | | | |
+| 2.3 `$…$` math and prices | | | | |
 | 2.4 Create all note types, Analytics, Optimize | | | | |
 | 2.5 Export opens in Anki | | | | |
 | 3 Test connection, hosted | | | | |
@@ -397,6 +406,8 @@ installer's file name and the commit or tag.
 | 5.3 Drag and drop, right-click menus | | | | |
 | 5.4 Window size and place | | | | |
 | 5.5 Second instance, killed process | | | | |
+| 5.6 Editor: toolbar, format keys, undo, lists, preview | | | | |
+| 5.6 Editor: formula preview | | | | |
 | 6 Network off | | | | |
 | 6 No connection of its own | | | | |
 | 7 Scaling 100 / 150 / 200 % | | | | |

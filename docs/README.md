@@ -41,7 +41,7 @@ code comments use.
 
 | Document | What it is |
 |---|---|
-| [editing/ROADMAP.md](editing/ROADMAP.md) | 1.2.0: a better note editor, `$…$` math, long formulas that scroll and open full screen, formulas no longer cut off (steps E0–E8) |
+| [editing/ROADMAP.md](editing/ROADMAP.md) | 1.2.0: a better note editor, `$…$` math, long formulas that scroll and open full screen, formulas no longer cut off (steps E0–E8; built, waiting for the owner's checks on devices and the tag) |
 
 ## Desktop
 
