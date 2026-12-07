@@ -1,7 +1,9 @@
 package com.yahyafati.mnemo.core.anki
 
+import com.yahyafati.mnemo.core.model.markdown.Markdown
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class AnkiHtmlTest {
     private val hashA = "a".repeat(64)
@@ -52,6 +54,20 @@ class AnkiHtmlTest {
     }
 
     @Test
+    fun dollarsStayDollars() {
+        // Anki shows these as text; unescaped, `$5 and $x$` would be math in Mnemo.
+        listOf("Costs \$5 and \$10", "\$5-\$10", "a \$x\$ b", "\$\$y\$\$", "<b>\$1</b> or <i>\$2</i>").forEach { html ->
+            val markdown = md(html)
+            assertFalse(Markdown.containsMath(markdown), "$html → $markdown")
+            assertEquals(AnkiHtml.stripHtml(html), Markdown.plainText(markdown), html)
+        }
+        assertEquals("Costs \\\$5 and \\\$10", md("Costs \$5 and \$10"))
+        // Anki's own math markup still becomes math, with its dollars as delimiters only.
+        assertEquals("\\(x\\) and \\(y\\) costs \\\$5", md("[\$]x[/\$] and [latex]\$y\$[/latex] costs \$5"))
+        assertEquals("`\$x\$`", md("<code>\$x\$</code>"))
+    }
+
+    @Test
     fun textThatLooksLikeMarkdownIsEscaped() {
         assertEquals(
             "2 * 3, a\\*b, snake_case, \\_x\\_, \\`code\\` and \\~\\~no\\~\\~",
@@ -78,6 +94,7 @@ class AnkiHtmlTest {
             "![a cell](media:$hashA) [sound:media:$hashB]",
             "a\\*b and 2 * 3 and snake_case",
             "~~gone~~ and `a*b` and [docs](https://example.com)",
+            "costs \\\$5 and \\\$10, \\\$x\\\$ is text",
         ).forEach { markdown ->
             val html = AnkiHtml.fromMarkdown(markdown, names::get)
             assertEquals(markdown, AnkiHtml.toMarkdown(html, refs::get), "via $html")

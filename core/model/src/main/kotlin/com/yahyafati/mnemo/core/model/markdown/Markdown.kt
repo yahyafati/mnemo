@@ -9,7 +9,11 @@ package com.yahyafati.mnemo.core.model.markdown
  * short and people press Enter meaning it.
  *
  * Math uses the MathJax delimiters Anki uses, so imported cards keep working: `\(inline\)`,
- * `\[display\]`, and also `$$display$$`. A single `$` is literal text (prices are common on cards).
+ * `\[display\]`, and also `$$display$$` and `$inline$` (ADR 0016), which most people and AI models
+ * write. `$…$` follows Pandoc's rule so that prices stay text: the opening `$` is followed by a
+ * non-space, and the first `$` after it closes the formula only if it follows a non-space and isn't
+ * followed by a digit; otherwise the opening `$` is literal text ("$5 and $10", "$5-$10"). `\$` is
+ * always a literal dollar.
  *
  * Pure Kotlin, so it is unit-tested on the JVM, shared by the card renderer (`:core:ui`) and the
  * Anki exporter (`:core:anki`), and parsed once per card, off the hot path.
@@ -45,7 +49,7 @@ object Markdown {
         /** `![alt](src)`. [src] is usually a [com.yahyafati.mnemo.core.model.MediaRef]. */
         data class Image(val alt: String, val src: String) : Inline
 
-        /** `\(tex\)` inline, or `\[tex\]` / `$$tex$$` when [display]. */
+        /** `\(tex\)` / `$tex$` inline, or `\[tex\]` / `$$tex$$` when [display]. */
         data class Math(val tex: String, val display: Boolean) : Inline
 
         /** Anki's `[sound:src]`, usually `[sound:media:<sha256>]`. Played by the card renderer. */
@@ -68,9 +72,14 @@ object Markdown {
     /** Characters a backslash makes literal. */
     const val ESCAPABLE = "\\`*_{}[]()#+-.!~>$"
 
-    fun parse(markdown: String): List<Block> = parseBlocks(markdown.replace("\r\n", "\n").lines())
+    /**
+     * [markdown] as blocks. [dollarMath] off reads a single `$` as text, as Mnemo did before 1.2.0; only the
+     * audit of old cards (ADR 0016, E4) turns it off.
+     */
+    fun parse(markdown: String, dollarMath: Boolean = true): List<Block> =
+        parseBlocks(markdown.replace("\r\n", "\n").lines(), dollarMath)
 
-    private fun parseBlocks(lines: List<String>): List<Block> {
+    private fun parseBlocks(lines: List<String>, dollarMath: Boolean): List<Block> {
         val blocks = mutableListOf<Block>()
         var i = 0
         while (i < lines.size) {
@@ -89,7 +98,7 @@ object Markdown {
 
                 HEADING.matches(line) -> {
                     val (hashes, text) = HEADING.find(line)!!.destructured
-                    blocks += Block.Heading(hashes.length, parseInline(text))
+                    blocks += Block.Heading(hashes.length, parseInline(text, dollarMath))
                     i++
                 }
 
@@ -101,7 +110,7 @@ object Markdown {
                 QUOTE.matches(line) -> {
                     val quoted = mutableListOf<String>()
                     while (i < lines.size && QUOTE.matches(lines[i])) quoted += QUOTE.find(lines[i++])!!.groupValues[1]
-                    blocks += Block.Quote(parseBlocks(quoted))
+                    blocks += Block.Quote(parseBlocks(quoted, dollarMath))
                 }
 
                 BULLET.matches(line) || ORDERED.matches(line) -> {
@@ -110,7 +119,7 @@ object Markdown {
                     val start = if (ordered) ORDERED.find(line)!!.groupValues[1].toInt() else 1
                     val items = mutableListOf<List<Inline>>()
                     while (i < lines.size && pattern.matches(lines[i])) {
-                        items += parseInline(pattern.find(lines[i++])!!.groupValues.last())
+                        items += parseInline(pattern.find(lines[i++])!!.groupValues.last(), dollarMath)
                     }
                     blocks += Block.ListBlock(ordered, start, items)
                 }
@@ -118,7 +127,7 @@ object Markdown {
                 else -> {
                     val paragraph = mutableListOf<String>()
                     while (i < lines.size && lines[i].isNotBlank() && !startsBlock(lines[i])) paragraph += lines[i++]
-                    blocks += Block.Paragraph(parseInline(paragraph.joinToString("\n")))
+                    blocks += Block.Paragraph(parseInline(paragraph.joinToString("\n"), dollarMath))
                 }
             }
         }
@@ -128,7 +137,7 @@ object Markdown {
     private fun startsBlock(line: String) = FENCE.matches(line) || HEADING.matches(line) || RULE.matches(line) ||
         QUOTE.matches(line) || BULLET.matches(line) || ORDERED.matches(line)
 
-    fun parseInline(text: String): List<Inline> {
+    fun parseInline(text: String, dollarMath: Boolean = true): List<Inline> {
         val out = mutableListOf<Inline>()
         val buffer = StringBuilder()
         fun flush() {
@@ -146,10 +155,16 @@ object Markdown {
         while (i < text.length) {
             val c = text[i]
             // Math first: `\(` would otherwise read as an escaped parenthesis.
-            val math = mathAt(text, i)
+            val math = mathAt(text, i, dollarMath)
             if (math != null) {
                 emit(math.first)
                 i = math.second
+                continue
+            }
+            // An unclosed `$$` is text, and its second `$` doesn't open an inline formula.
+            if (text.startsWith("$$", i)) {
+                buffer.append("$$")
+                i += 2
                 continue
             }
             if (c == '\\' && i + 1 < text.length && text[i + 1] in ESCAPABLE) {
@@ -161,7 +176,7 @@ object Markdown {
                 val match = CLOZE.matchAt(text, i)
                 if (match != null) {
                     val (ordinal, answer, hint) = match.destructured
-                    emit(Inline.Cloze(ordinal.toInt(), parseInline(answer), hint.ifEmpty { null }))
+                    emit(Inline.Cloze(ordinal.toInt(), parseInline(answer, dollarMath), hint.ifEmpty { null }))
                     i = match.range.last + 1
                     continue
                 }
@@ -191,7 +206,7 @@ object Markdown {
                 }
                 val match = LINK.matchAt(text, i)
                 if (match != null) {
-                    emit(Inline.Link(parseInline(match.groupValues[1]), match.groupValues[2]))
+                    emit(Inline.Link(parseInline(match.groupValues[1], dollarMath), match.groupValues[2]))
                     i = match.range.last + 1
                     continue
                 }
@@ -199,7 +214,7 @@ object Markdown {
             val delimited = delimiterSpan(text, i)
             if (delimited != null) {
                 val (delimiter, end) = delimited
-                val inner = parseInline(text.substring(i + delimiter.length, end))
+                val inner = parseInline(text.substring(i + delimiter.length, end), dollarMath)
                 emit(
                     when (delimiter) {
                         "**", "__" -> Inline.Bold(inner)
@@ -218,16 +233,39 @@ object Markdown {
     }
 
     /** A math span opening at [start], and the index just past it. Unclosed delimiters are text. */
-    private fun mathAt(text: String, start: Int): Pair<Inline.Math, Int>? {
+    private fun mathAt(text: String, start: Int, dollarMath: Boolean): Pair<Inline.Math, Int>? {
         val (close, display) = when {
             text.startsWith("\\(", start) -> "\\)" to false
             text.startsWith("\\[", start) -> "\\]" to true
             text.startsWith("$$", start) -> "$$" to true
+            dollarMath && text[start] == '$' -> return dollarMathAt(text, start)
             else -> return null
         }
         val end = text.indexOf(close, start + 2)
         if (end < 0 || end == start + 2) return null
         return Inline.Math(text.substring(start + 2, end), display) to end + close.length
+    }
+
+    /**
+     * `$tex$` opening at [start] (not a `$$`), by Pandoc's rule: the opening `$` is followed by a non-space; the
+     * first unescaped `$` after it closes the formula if it follows a non-space and isn't followed by a digit, and
+     * otherwise the opening `$` is text. Only that first `$` is tried, so "costs $5, see $x$" is text, then `x`.
+     */
+    private fun dollarMathAt(text: String, start: Int): Pair<Inline.Math, Int>? {
+        val first = start + 1
+        if (first >= text.length || text[first].isWhitespace()) return null
+        var i = first
+        while (i < text.length) {
+            when (text[i]) {
+                '\\' -> i += 2 // `\$` (and any other escaped character) never closes.
+                '$' -> {
+                    val closes = !text[i - 1].isWhitespace() && text.getOrNull(i + 1)?.isDigit() != true
+                    return if (closes) Inline.Math(text.substring(first, i), display = false) to i + 1 else null
+                }
+                else -> i++
+            }
+        }
+        return null
     }
 
     /** If an emphasis span opens at [start], its delimiter and the index of its closing delimiter. */
@@ -289,7 +327,7 @@ object Markdown {
     fun containsMath(markdown: String): Boolean =
         MATH_HINT.containsMatchIn(markdown) && inlines(parse(markdown)).any { it is Inline.Math }
 
-    private val MATH_HINT = Regex("""\\\(|\\\[|\$\$""")
+    private val MATH_HINT = Regex("""\\\(|\\\[|\$""")
 
     /** The sources of [markdown]'s `[sound:…]` tags, in order. */
     fun sounds(markdown: String): List<String> =
