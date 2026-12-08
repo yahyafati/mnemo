@@ -359,7 +359,8 @@ Every feature and the shell are Kotlin Multiplatform modules; `:app` and `:deskt
 4. **Desktop UI tests need a test `Dispatchers.Main`.** Navigation and lifecycle check that
    state changes happen on the main thread. In the window that is the AWT thread; a
    `runComposeUiTest` body runs elsewhere, so `DesktopAppTest` sets `Dispatchers.Main` to an
-   `UnconfinedTestDispatcher`. Koin ViewModels with navigation arguments (the open D0 question)
+   `UnconfinedTestDispatcher`, once for the class: swapping it per test let a coroutine left
+   over from the last test check one Main and dispatch to the next, which throws. Koin ViewModels with navigation arguments (the open D0 question)
    work: `koinViewModel()` inside `KoinContext`, and `DesktopApp` provides a
    `ViewModelStoreOwner` of its own when the window has none.
 5. **What a computer doesn't have is hidden, not explained.** Two capability flags joined
