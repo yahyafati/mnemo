@@ -28,6 +28,10 @@ Mnemo is GPL-3.0-or-later and free (ADR 0009). The source of a release is the pu
 2. Run the QA runbooks that the change touches.
 3. Tag `v<versionName>`, read the draft release, install from it, then publish ("Release day" in
    [`../desktop/qa.md`](../desktop/qa.md)).
+4. Bring `main` up to the release with a PR from `dev` (or a branch of it). `main` requires a linear history, so
+   that PR is squashed. Then merge `main` back into `dev` (`git merge origin/main` on a branch of `dev`, taking
+   `dev`'s side of any conflict, since `main` only holds squashed copies of `dev`'s work; a PR into `dev`). Without
+   it, the next `dev` → `main` PR conflicts on every file the squash touched.
 
 ## Open (owner)
 
