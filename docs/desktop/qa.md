@@ -146,8 +146,19 @@ python3 -m venv /tmp/ankienv && /tmp/ankienv/bin/pip install anki
 - [ ] Every card type: Basic, Basic + Reversed, Cloze with several numbers, Type-in (right answer, wrong answer, **typing a
       space and the letter `e` into the answer field**: the card must not flip or open the editor), Multiple choice
       (pick by `1`–`4` and by clicking), a card with a hint.
+- [ ] **Formula viewer (editing roadmap E3):** study a card with a display formula wider than the card (the
+      `long_display` sample of `MathSamples`): an expand button at its end opens it full screen (a click on the formula
+      still flips the card); so does F. In the viewer: + / − / 0, the arrow keys, the wheel and a double click zoom,
+      move and fit it, the buttons do the same with their tooltips, Esc closes it, and the study keys work again
+      after it closes. The `?` sheet lists F.
 - [ ] **Math:** inline and display formulas render (fractions, roots, sums, a matrix) in light and dark; TeX JLaTeXMath
-      can't draw shows as raw source, not as an error or a blank.
+      can't draw shows as raw source, not as an error or a blank. No formula is cut at the bottom, also as a card's
+      last line (the `underbrace` and `fraction_line_end` samples, editing roadmap E1).
+- [ ] **Long formulas (E2):** on the `long_display` and `wide_inline` samples, the edge that has more fades; a touchpad
+      swipe, Shift + wheel and a **mouse drag** on the formula scroll it sideways, the card neither moves nor flips when
+      the mouse is released, and a mouse drag on the text still swipes (Again / Good).
+- [ ] **`$…$` math (E4):** a card with `Solve $x^2 = 4$.` and `A ticket costs $5 and a book $10; \$x\$ is text.`:
+      the formula is typeset, the prices and `$x$` show as text with their dollar signs.
 - [ ] **Images:** a PNG, a JPEG, a large photo and a missing image (the card still shows, with the placeholder).
 - [ ] **Audio:** a card with `[sound:x.mp3]`, `.wav` and `.ogg` plays (listen); "Play card audio automatically" on and off
       behaves; a `.m4a` or `.flac` link shows the message saying the format is not played, instead of silence; switching
@@ -266,6 +277,20 @@ Without touching the mouse or trackpad, on each OS: import a deck (`⌘/Ctrl+O`)
       released by the OS). `counts` says integrity `ok`.
 - [ ] Two **different** users on one computer each get their own collection and their own keychain entry.
 
+### 5.6 The card editor (editing roadmap E6)
+
+- [ ] The formatting toolbar sits above the Front field; its tooltips name the keys. Clicking a button keeps the
+      cursor and selection in the field you were typing in.
+- [ ] `⌘/Ctrl+B`, `⌘/Ctrl+I`, `⌘/Ctrl+Shift+M` (formula), `⌘/Ctrl+Shift+D` (formula on its own line) wrap the
+      selection, and a second press unwraps it; `⌘/Ctrl+Shift+C` makes a cloze. `⌘/Ctrl+Z` and `⌘Shift+Z` / `Ctrl+Y`
+      undo and redo, also after a toolbar button. The `?` sheet lists the four new keys.
+- [ ] Enter in a `- ` or `1. ` line continues the list; Enter on an empty item ends it.
+- [ ] The preview is beside the editor and turns to the side of the field you click into.
+- [ ] Touchpad scrolling of a long formula in the preview and while studying still scrolls it sideways (E2).
+- [ ] **Formula preview (E7):** type `\(\frac{a}{b}\)` in Back and put the cursor inside it: the formula is drawn under
+      the field and follows your typing (a moment after you pause); a half-typed `\frac{a` shows its source. Click
+      outside the formula or into another field: it goes. No row of math symbols appears on a computer.
+
 ## 6. Network off
 
 Turn Wi-Fi and Ethernet off (or block the app in the firewall). Then a **cold** start.
@@ -363,6 +388,9 @@ installer's file name and the commit or tag.
 | 2.2 Import 10,000+ cards (time: ) | | | | |
 | 2.3 Study 100 cards | | | | |
 | 2.3 Math, image and audio cards | | | | |
+| 2.3 Formulas not cut, long formulas scroll (touchpad, Shift + wheel, mouse drag) | | | | |
+| 2.3 Formula viewer (button, F, keys, wheel) | | | | |
+| 2.3 `$…$` math and prices | | | | |
 | 2.4 Create all note types, Analytics, Optimize | | | | |
 | 2.5 Export opens in Anki | | | | |
 | 3 Test connection, hosted | | | | |
@@ -378,6 +406,8 @@ installer's file name and the commit or tag.
 | 5.3 Drag and drop, right-click menus | | | | |
 | 5.4 Window size and place | | | | |
 | 5.5 Second instance, killed process | | | | |
+| 5.6 Editor: toolbar, format keys, undo, lists, preview | | | | |
+| 5.6 Editor: formula preview | | | | |
 | 6 Network off | | | | |
 | 6 No connection of its own | | | | |
 | 7 Scaling 100 / 150 / 200 % | | | | |

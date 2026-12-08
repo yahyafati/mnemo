@@ -122,9 +122,82 @@ class MarkdownTest {
             ),
             Markdown.parseInline("Energy \\(E = mc^2\\) and \\[\\int_0^1 x\\,dx\\] \$\$a*b*c\$\$"),
         )
-        // A lone dollar is text, an escaped parenthesis is not math, an unclosed delimiter is text.
+        // A price is text, an escaped parenthesis is not math, an unclosed delimiter is text.
         assertEquals(listOf(text("costs $5 (")), Markdown.parseInline("costs $5 \\("))
         assertEquals(listOf(text("\\(x)")), Markdown.parseInline("\\\\(x)"))
+    }
+
+    @Test
+    fun dollarMath() {
+        fun math(tex: String) = Inline.Math(tex, display = false)
+        assertEquals(listOf(math("x")), Markdown.parseInline("\$x\$"))
+        assertEquals(listOf(text("so "), math("x^2 + y^2"), text(".")), Markdown.parseInline("so \$x^2 + y^2\$."))
+        assertEquals(listOf(math("a"), math("b")), Markdown.parseInline("\$a\$\$b\$"))
+        // An escaped character inside never closes the formula; an escaped backslash before the `$` doesn't stop it.
+        assertEquals(listOf(math("\\\$5")), Markdown.parseInline("\$\\\$5\$"))
+        assertEquals(listOf(math("a\\\\")), Markdown.parseInline("\$a\\\\\$"))
+        // `$$` is still display math, tried first.
+        assertEquals(listOf(Inline.Math("x", display = true)), Markdown.parseInline("\$\$x\$\$"))
+    }
+
+    @Test
+    fun pricesStayText() {
+        listOf(
+            "\$5 and \$10",
+            "\$5-\$10",
+            "costs \$5.",
+            "\$5\n\$10",
+            "\$ x \$",
+            "a \$ b",
+            "\$x \$",
+            "ends with \$",
+            // An unclosed `$$` is text, and its second `$` doesn't open an inline formula.
+            "\$\$x\$",
+            "\$\$",
+        ).forEach { source ->
+            assertEquals(listOf(text(source)), Markdown.parseInline(source), source)
+            assertFalse(Markdown.containsMath(source), source)
+        }
+        // Only the first `$` after the opening one can close it: a price, then a formula.
+        assertEquals(
+            listOf(text("costs \$5, see "), Inline.Math("x", display = false)),
+            Markdown.parseInline("costs \$5, see \$x\$"),
+        )
+        // `\$` is a literal dollar.
+        assertEquals(listOf(text("\$x\$")), Markdown.parseInline("\\\$x\\\$"))
+        assertEquals(listOf(text("pay \$5 or \$6")), Markdown.parseInline("pay \\\$5 or \\\$6"))
+    }
+
+    @Test
+    fun dollarMathInContext() {
+        // Code keeps its dollars.
+        assertEquals(listOf(Inline.Code("\$x\$")), Markdown.parseInline("`\$x\$`"))
+        assertFalse(Markdown.containsMath("`\$x\$` in code"))
+        assertEquals(listOf(Block.CodeBlock(null, "echo \$a \$b")), Markdown.parse("```\necho \$a \$b\n```"))
+        // Inside a cloze, emphasis and a list.
+        assertEquals(
+            listOf(Inline.Cloze(1, listOf(Inline.Math("x", display = false)), null)),
+            Markdown.parseInline("{{c1::\$x\$}}"),
+        )
+        assertTrue(Markdown.containsMath("{{c1::\$x\$}}"))
+        assertEquals(listOf(Inline.Bold(listOf(Inline.Math("a*b", display = false)))), Markdown.parseInline("**\$a*b\$**"))
+        assertTrue(Markdown.containsMath("- one\n- \$y\$"))
+        // Plain text keeps the source, as for `\(…\)`.
+        assertEquals("area \\pi r^2", Markdown.plainText("area \$\\pi r^2\$"))
+    }
+
+    @Test
+    fun dollarMathCanBeTurnedOff() {
+        // What Mnemo read before 1.2.0, for the audit of old cards: a single `$` is text, `$$` is still math.
+        assertEquals(listOf(text("\$x\$")), Markdown.parseInline("\$x\$", dollarMath = false))
+        assertEquals(
+            listOf(Block.Paragraph(listOf(text("\$a\$ "), Inline.Math("b", display = true)))),
+            Markdown.parse("\$a\$ \$\$b\$\$", dollarMath = false),
+        )
+        assertEquals(
+            listOf(Block.ListBlock(false, 1, listOf(listOf(Inline.Cloze(1, listOf(text("\$x\$")), null))))),
+            Markdown.parse("- {{c1::\$x\$}}", dollarMath = false),
+        )
     }
 
     @Test

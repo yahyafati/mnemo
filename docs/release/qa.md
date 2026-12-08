@@ -105,6 +105,78 @@ Do this on **Pixel Launcher and Samsung One UI**, both light and dark, and on th
 - [ ] Android 12+ splash: no double splash, no flash of the wrong theme (start the app with the system
       in dark mode while the app is set to light, and the reverse).
 
+### 1.6 Card math on a phone (editing roadmap E0–E4, ADR 0016)
+
+The samples are `MathSamples` (`core/ui/src/commonTest/.../card/samples/MathSamples.kt`). Make one Basic note per
+sample with the sample's text on both sides (each formula appears in a sentence and again as the card's last line),
+then study them on a phone of normal width (debug or release; the last pass before 1.2.0 on the release build, which
+also checks that R8 keeps the page's bridge: buttons, scrolling and the viewer would silently stop working without it).
+
+- [ ] **Cut formulas (problem 4):** for each sample, on the prompt and the revealed answer, note any formula whose
+      bottom (or top) is cut. E0's emulator run cut only the `\underbrace` label on the answer's last line; since E1
+      nothing should be cut, and a card with math has no more than a few pixels of space under its last line.
+- [ ] **Sideways drag (problem 3):** drag sideways on the long display formula and on the long inline formula.
+      Today the card swipes (E0, emulator). After E2 the formula scrolls and the card stays; a drag on the text still
+      swipes, and the card scrolls vertically from anywhere.
+- [ ] **Formula viewer (E3):** on the `long_display`, `wide_inline` and `pmatrix` cards, while studying: each
+      long formula (`long_display`, `wide_inline`; the matrix fits) has a small expand button at its end that opens it
+      full screen without flipping the card; a tap on the formula still flips the card. In the viewer the formula
+      starts fitted to the screen and stays sharp when zoomed; pinch zooms, a drag moves it, a double tap fits it
+      again, the − / fit / + buttons work, Back closes it. Turn the phone while it is open: it stays open. With
+      TalkBack, the card's actions include "Show formula full screen".
+- [ ] The device tests: `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.yahyafati.mnemo.card`
+      (`KatexHeightTest`, `KatexSwipeTest`, both pass since E2; `KatexFormulaViewerTest`, since E3). For the
+      sideways drag on a real phone, also use the `wide_inline` sample: `long_inline` wraps on Android, so it has
+      nothing to scroll.
+- [ ] **`$…$` math (E4):** a Basic note with the front `Solve $x^2 = 4$ for $x > 0$.` and the back
+      `$x = 2$. A ticket costs $5 and a book $10 ($5-$10); \$x\$ is text.` (the desktop's
+      `card_math_dollar_light` screenshot is the same card). On the phone, in the editor's preview and while studying,
+      `x^2 = 4`, `x > 0` and `x = 2` are typeset, and the prices and `$x$` show as text with their dollar signs. Import
+      an Anki deck with prices in it (a field such as `Costs $5 and $10`): they still show as prices.
+- [ ] **`$` audit of your collection (E4, owner):** before the release, run the audit on your real collections (a
+      backup `.zip` from the phone, and the desktop's data folder) and record the counts below. Each listed note now
+      renders a `$…$` as math; a high count reopens the migration question in ADR 0016:
+      `MNEMO_DOLLAR_AUDIT=<folder, mnemo.db or backup .zip> ./gradlew :core:data:desktopTest --tests "*DollarMathAudit*" --rerun`
+      (report in `core/data/build/reports/dollar-audit.txt`).
+- [ ] **Tablet (E1–E3):** the cut-formula, sideways-drag and viewer checks above again on a 10" tablet or an unfolded
+      foldable (real or emulator, API 35), in portrait and landscape, with the card beside its answer where the layout
+      puts it there: a formula that fits the wide card has no fade (and no expand button unless it is taller than 120 dp), `long_display` still scrolls
+      and opens, and unfolding or rotating mid-study keeps the card, its side and the viewer if it is open.
+
+### 1.7 The card editor on a phone keyboard (editing roadmap E6, ADR 0016)
+
+On a phone with Gboard, and on a Samsung phone with the Samsung keyboard if you have one (debug or release):
+
+- [ ] **Toolbar:** Create › Manual. Tap Front: a row of buttons sits on top of the keyboard. Select a word and press
+      Bold, then Bold again (it unwraps); Undo and Redo step through it. The keyboard never closes and the selection
+      stays while you press buttons. Tap Back: the buttons now act on Back. Close the keyboard: the row goes.
+- [ ] **Cloze note:** select a word, press the cloze button (first after Redo): `{{c1::word}}`, then `{{c2::…}}`.
+- [ ] **Math:** press Formula and type `\frac{a}{b}` after a full stop (`Done. `): it stays `\frac`, not `\Frac`. Type
+      a new sentence after the formula: it starts with a capital again. Note any keyboard that flickers, drops a
+      letter or loses its suggestions when the cursor moves into or out of a formula (the field restarts its input
+      session there).
+- [ ] **Lists:** type `- milk`, Enter: `- ` is there; type `eggs`, Enter, Enter: the empty bullet goes. In a multiple
+      choice card's wrong answers, Enter just starts a new line.
+- [ ] **Highlighting:** clozes are tinted, TeX is in a monospace font, `**` and bullets are greyed, an attached image's
+      `media:` reference is a short chip. Saved cards show exactly what was typed (open one in the browser).
+- [ ] **Preview:** the preview sits under the field you are editing and shows its side (Back → the answer); fold it,
+      move to another field: it stays folded. On a tablet or unfolded foldable, the preview is beside the editor.
+- [ ] **Smart Extract:** edit a queued card: the same toolbar and field; Regenerate replaces the text.
+
+### 1.8 Typing math on a phone (editing roadmap E7, ADR 0016)
+
+Same phones and keyboards as §1.7:
+
+- [ ] **Symbol row:** Create › Manual, tap Back, press Formula: a second row (`αβ`, `\`, `{ }`, `^`, `_`, `a/b`, `√`,
+      `·` …) appears under the formatting buttons. Press `a/b`: `\frac{}{}` with the cursor in the first brace; type
+      `1`, move to the second brace, type `2`. Press `αβ`: Greek letters, the switch stays at the left while the
+      letters scroll; `√±` goes back. The keyboard never closes or changes page while you press keys, and Undo takes
+      one key back at a time. Move the cursor out of the formula (or type `\)` past it): the row goes.
+- [ ] **Preview:** while the cursor is in the formula, it is drawn under the field (KaTeX), a moment after you stop
+      typing. A mistake (`\frac{a`, `\sqroot{x}`) shows in red or as its source, never as a blank or a crash. Note any
+      flicker each time it redraws, and whether the preview ends up hidden by the keyboard on a long field.
+- [ ] **Smart Extract:** edit a queued card's back, press Formula: the same row under the toolbar and the same preview.
+
 ## 2. Providers and Smart Extract (Phases 3–4)
 
 Use your own keys. **Never** paste a key into an issue, a log, or this file.
@@ -139,7 +211,7 @@ Note what read well, token use and timing in the log.
       600-page textbook by chapter, a PDF with an OCR layer, an Internet Archive scan (often JPEG 2000: blank on
       the desktop, see `docs/desktop/install.md`), a password-protected PDF. Every mode (Text, Auto, Read with AI,
       Page images), the page grid, the large view and the figure cropper, and the Android `PdfRenderer` device test
-      (`./gradlew connectedDebugAndroidTest --tests "*AndroidPdfPageRendererTest*"`).
+      (`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yahyafati.mnemo.pdf.AndroidPdfPageRendererTest`).
 - [ ] **Links** (ADR 0012): about 20 real links: Wikipedia in three languages (sections picker, a `#Fragment`, a
       disambiguation page), a math-heavy article, news, blogs, documentation (MDN, Kotlin docs), a PDF link, a page
       behind a cookie wall.
@@ -256,10 +328,32 @@ Build = `versionName (versionCode)` and how it was installed.
 | 1.4 Widget, Samsung One UI | | | | | |
 | 1.5 Icon and splash, Pixel | | | | | |
 | 1.5 Icon and splash, Samsung | | | | | |
+| 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | E0, 2026-12-06: every TeX box fits (0–4 px spare); the answer's `\underbrace` label is cut (ink below its box, no room under the last line); the page is 7–8 px taller than the reported height. Fix: E1 |
+| 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E1, `connectedDebugAndroidTest` | ✅ | E1, 2026-12-06: nothing cut, at least 10 device px under the lowest ink, the page doesn't scroll inside its view |
+| 1.6 Math samples, height (`KatexHeightTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E1, `connectedDebugAndroidTest` | ✅ | E1, 2026-12-06: as on API 35 |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ❌ | E0, 2026-12-06: the card moved 212 dp, the formula 0.8 px. Fix: E2 |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: display formula scrolled 448 px, wide inline 159 px, card 0 dp, no flip; a drag on the text moved the card 212 dp; a drag down from a formula scrolled the face 250 dp |
+| 1.6 Math samples, drag on a long formula (`KatexSwipeTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: as on API 35 (452 px, 163 px) |
+| 1.6 Math samples, height and width (`KatexHeightTest`) | Emulators Pixel Fold API 35, Pixel 6 API 29 | 15, 10 | 1.1.0 debug + E2, `connectedDebugAndroidTest` | ✅ | E2, 2026-12-06: with `wide_inline`, no page wider than its column (the answer's `\underbrace` sample 2 px), nothing cut |
+| 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: the card reports the long display and wide inline formulas (twice each, not the matrix) with their TeX and puts four buttons; a button opens its formula; the viewer's page is 1,322 × 71 dp, the fitted formula spans the window, 4× zoom draws it sharp (ink 54 → 198 px high) |
+| 1.6 Formula viewer (`KatexFormulaViewerTest`) | Emulator Pixel 6 | 10 (API 29, WebView 91) | 1.1.0 debug + E3, `connectedDebugAndroidTest` | ✅ | E3, 2026-12-06: as on API 35 (a 1,332 × 71 dp page); `KatexHeightTest` and `KatexSwipeTest` still pass with E3 on both emulators |
+| 1.6 Math samples on a real phone (owner) | | | | | |
+| 1.6 Device tests on a real phone (`card` package: `KatexHeightTest`, `KatexSwipeTest`, `KatexFormulaViewerTest`) | Galaxy S22 Ultra (SM-S908U), 1080 × 2316 at density 450, dark mode | 14 (API 34, WebView 158) | 1.2.0 debug (`dev` 90ceb4f) with a local `.qa` id suffix beside the installed release, `connectedDebugAndroidTest` | ✅ | 2026-12-07: height: nothing cut on prompt or answer, 13–44 px under the lowest ink, no page scrolls inside its view; drag: display formula 449 px, wide inline 160 px, card 0 dp, no flip; drag on text moved the card 212 dp; drag down from a formula scrolled the face 250 dp; viewer: 4 buttons, page 1,322 × 71 dp, zoom ink 28 → 108 px high. First run failed the viewer's zoom check only because the phone was in dark mode (the test reads dark pixels on a light surface); the test now pins the light theme |
+| 1.6 Math samples on a tablet or foldable (owner) | | | | | |
+| 1.6 `$…$` math and imported prices (owner) | | | | | |
+| 1.6 `$` audit, Anki fixtures (`DollarMathAuditTest`) | JVM | — | 1.1.0 + E4, `:core:anki:test` | ✅ | E4, 2026-12-06: the fixtures have no `$`; no note renders differently |
+| 1.6 `$` audit, phone backup `.zip` (owner; notes listed: ) | | | | | |
+| 1.6 `$` audit, desktop data folder (owner; notes listed: ) | | | | | |
+| 1.7 Editor, Gboard (owner) | | | | | |
+| 1.7 Editor, Samsung keyboard (owner) | | | | | |
+| 1.8 Symbol row and formula preview (owner) | | | | | |
 | 2 Test connection, hosted | | | | | |
 | 2 Test connection, local | | | | | |
 | 2 Smart Extract 1,000 words < 30 s | | | | | |
 | 2.1 PDFs (list which) | | | | | |
+| 2.1 `AndroidPdfPageRendererTest` | Emulator Pixel Fold | 15 (API 35) | 1.1.0 debug, `connectedDebugAndroidTest` | ✅ | 2026-12-06: 7 of 7 after the fix. The first run's blank JBIG2 page was the fixture's MMR coding, which this PDFium draws nothing of; arithmetic-coded JBIG2 (what scanners write) draws, and `scanned-jbig2.pdf` is that now (ADR 0014, "As built (P3 on a device)") |
+| 2.1 `AndroidPdfPageRendererTest` | Emulator Pixel 6 | 10 (API 29) | 1.1.0 debug, `connectedDebugAndroidTest` | ✅ | 2026-12-06: 7 of 7; MMR-coded JBIG2 is blank here too, and reported blank |
+| 2.1 `AndroidPdfPageRendererTest` on a real phone (owner) | | | | | |
 | 2.1 Links (list which) | | | | | |
 | 2.1 Books (list which) | | | | | |
 | 2.1 Card quality after C1 (model, density) | | | | | |

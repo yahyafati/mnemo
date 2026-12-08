@@ -1,0 +1,6 @@
+A better card editor: formatting toolbar, highlighting, undo and redo, a preview that follows the field, a formula preview, and a math symbol row on phones.
+
+Math:
+- $x^2$ is math now. Write \$ for a dollar sign. "$5 and $10" stay prices, but two loose $ in an old card may now show as math
+- Long formulas scroll sideways instead of swiping the card, and open full screen
+- Formulas are no longer cut off at the bottom

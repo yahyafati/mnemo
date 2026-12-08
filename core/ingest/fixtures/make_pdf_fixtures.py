@@ -302,18 +302,132 @@ def ccitt_image(img1, invert):
                                      f"/BlackIs1 {black_is_1} >>"), data
 
 
-def jbig2_segments(width, height, mmr):
-    """An embedded JBIG2 stream (no file header): page information + one immediate MMR generic region."""
+def jbig2_segments(width, height, region_flags, coded):
+    """An embedded JBIG2 stream (no file header): page information + one immediate generic region."""
     page_info = struct.pack(">IIIIBH", width, height, 0, 0, 0, 0)
     seg0 = struct.pack(">IBBBI", 0, 48, 0, 1, len(page_info)) + page_info
-    region = struct.pack(">IIIIB", width, height, 0, 0, 0) + b"\x01" + mmr  # flags: MMR = 1
+    region = struct.pack(">IIIIB", width, height, 0, 0, 0) + region_flags + coded
     seg1 = struct.pack(">IBBBI", 1, 38, 0, 1, len(region)) + region
     return seg0 + seg1
 
 
+# The MQ coder's probability states (T.88 Table E.1): Qe, next state after an MPS, after an LPS, switch the MPS.
+MQ_STATES = [
+    (0x5601, 1, 1, 1), (0x3401, 2, 6, 0), (0x1801, 3, 9, 0), (0x0AC1, 4, 12, 0), (0x0521, 5, 29, 0), (0x0221, 38, 33, 0),
+    (0x5601, 7, 6, 1), (0x5401, 8, 14, 0), (0x4801, 9, 14, 0), (0x3801, 10, 14, 0), (0x3001, 11, 17, 0), (0x2401, 12, 18, 0),
+    (0x1C01, 13, 20, 0), (0x1601, 29, 21, 0), (0x5601, 15, 14, 1), (0x5401, 16, 14, 0), (0x5101, 17, 15, 0), (0x4801, 18, 16, 0),
+    (0x3801, 19, 17, 0), (0x3401, 20, 18, 0), (0x3001, 21, 19, 0), (0x2801, 22, 19, 0), (0x2401, 23, 20, 0), (0x2201, 24, 21, 0),
+    (0x1C01, 25, 22, 0), (0x1801, 26, 23, 0), (0x1601, 27, 24, 0), (0x1401, 28, 25, 0), (0x1201, 29, 26, 0), (0x1101, 30, 27, 0),
+    (0x0AC1, 31, 28, 0), (0x09C1, 32, 29, 0), (0x08A1, 33, 30, 0), (0x0521, 34, 31, 0), (0x0441, 35, 32, 0), (0x02A1, 36, 33, 0),
+    (0x0221, 37, 34, 0), (0x0141, 38, 35, 0), (0x0111, 39, 36, 0), (0x0085, 40, 37, 0), (0x0049, 41, 38, 0), (0x0025, 42, 39, 0),
+    (0x0015, 43, 40, 0), (0x0009, 44, 41, 0), (0x0005, 45, 42, 0), (0x0001, 45, 43, 0), (0x5601, 46, 46, 0),
+]
+
+
+class MqEncoder:
+    """The MQ arithmetic encoder of T.88 Annex E (ENCODE, RENORME, BYTEOUT, FLUSH)."""
+
+    def __init__(self):
+        self.a, self.c, self.ct = 0x8000, 0, 12
+        self.out = bytearray(b"\x00")  # out[0] stands for the byte before the data and is never written
+        self.state, self.mps = {}, {}
+
+    def _byte_out(self):
+        if self.out[-1] == 0xFF:
+            self.out.append(self.c >> 20); self.c &= 0xFFFFF; self.ct = 7
+        elif self.c < 0x8000000:
+            self.out.append(self.c >> 19); self.c &= 0x7FFFF; self.ct = 8
+        else:
+            self.out[-1] += 1  # the carry
+            self.c &= 0x7FFFFFF
+            if self.out[-1] == 0xFF:
+                self.out.append(self.c >> 20); self.c &= 0xFFFFF; self.ct = 7
+            else:
+                self.out.append(self.c >> 19); self.c &= 0x7FFFF; self.ct = 8
+
+    def _renormalise(self):
+        while True:
+            self.a = (self.a << 1) & 0xFFFF; self.c <<= 1; self.ct -= 1
+            if self.ct == 0:
+                self._byte_out()
+            if self.a & 0x8000:
+                break
+
+    def encode(self, bit, cx):
+        qe, next_mps, next_lps, switch = MQ_STATES[self.state.get(cx, 0)]
+        mps = self.mps.get(cx, 0)
+        self.a -= qe
+        if bit == mps:
+            if self.a & 0x8000:
+                self.c += qe
+                return
+            if self.a < qe:
+                self.a = qe
+            else:
+                self.c += qe
+            self.state[cx] = next_mps
+        else:
+            if self.a < qe:
+                self.c += qe
+            else:
+                self.a = qe
+            if switch:
+                self.mps[cx] = 1 - mps
+            self.state[cx] = next_lps
+        self._renormalise()
+
+    def finish(self):
+        top = self.c + self.a
+        self.c |= 0xFFFF
+        if self.c >= top:
+            self.c -= 0x8000
+        self.c <<= self.ct; self._byte_out()
+        self.c <<= self.ct; self._byte_out()
+        if self.out[-1] != 0xFF:
+            self.out.append(0xFF)
+        self.out.append(0xAC)  # the end marker, as jbig2enc writes it
+        return bytes(self.out[1:])
+
+
+# Generic region template 0 with its default adaptive pixels (3,-1), (-3,-1), (2,-2), (-2,-2), as (dx, dy).
+TEMPLATE_0 = [(-2, -2), (-1, -2), (0, -2), (1, -2), (2, -2),
+              (-3, -1), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (3, -1),
+              (-4, 0), (-3, 0), (-2, 0), (-1, 0)]
+TEMPLATE_0_FLAGS = b"\x00" + bytes(b & 0xFF for b in (3, -1, -3, -1, 2, -2, -2, -2))  # MMR = 0, GBTEMPLATE = 0, TPGDON = 0
+
+
+def arithmetic_generic_region(img1):
+    """A 1-bit image coded the way jbig2enc's generic mode codes it: MQ arithmetic coding, template 0."""
+    w, h = img1.size
+    px = img1.load()
+    # JBIG2's 1 is black (PIL's 0); the four zeros after each row are the pixels right of the image, which count as 0
+    rows = [[1 if px[x, y] == 0 else 0 for x in range(w)] + [0] * 4 for y in range(h)]
+    blank = [0] * (w + 4)  # the rows above the image
+    coder = MqEncoder()
+    for y in range(h):
+        near = {dy: rows[y + dy] if y + dy >= 0 else blank for dy in (-2, -1, 0)}
+        row = rows[y]
+        for x in range(w):
+            cx = 0
+            for dx, dy in TEMPLATE_0:
+                cx = (cx << 1) | (near[dy][x + dx] if x + dx >= 0 else 0)
+            coder.encode(row[x], cx)
+    return coder.finish()
+
+
+JBIG2_ENTRIES = "/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode"
+
+
 def jbig2_image(img1):
-    data = jbig2_segments(img1.width, img1.height, g4_strip(img1))
-    return img1.width, img1.height, "/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", data
+    """Arithmetic coding, which jbig2enc and scanners write."""
+    data = jbig2_segments(img1.width, img1.height, TEMPLATE_0_FLAGS, arithmetic_generic_region(img1))
+    return img1.width, img1.height, JBIG2_ENTRIES, data
+
+
+def jbig2_mmr_image(img1):
+    """MMR coding: valid JBIG2, but Android's PDFium draws nothing of it (ADR 0014, "As built (P3 on a device)")."""
+    data = jbig2_segments(img1.width, img1.height, b"\x01", g4_strip(img1))  # flags: MMR = 1
+    return img1.width, img1.height, JBIG2_ENTRIES, data
 
 
 # ---------------------------------------------------------------------------------------------
@@ -453,6 +567,7 @@ def main():
     ones = [bilevel(g) for g in grays]
     write("scanned-ccitt.pdf", RawPdf().build([ccitt_image(i, invert=False) for i in ones]))
     write("scanned-jbig2.pdf", RawPdf().build([jbig2_image(i) for i in ones]))
+    write("scanned-jbig2-mmr.pdf", RawPdf().build([jbig2_mmr_image(i) for i in ones]))
 
     save(make_mixed(sheets), "mixed.pdf")
     save(make_slides(), "slides.pdf")

@@ -26,6 +26,8 @@ android {
     sourceSets {
         // The PDF fixtures of :core:ingest, for the instrumented check of the page renderer (AndroidPdfPageRendererTest).
         getByName("androidTest").assets.directories.add("../core/ingest/src/commonTest/resources/pdf")
+        // The math samples of :core:ui (one file, no dependencies), for the KaTeX height check (KatexHeightTest).
+        getByName("androidTest").kotlin.directories.add("../core/ui/src/commonTest/kotlin/com/yahyafati/mnemo/core/ui/card/samples")
     }
 
     buildTypes {
@@ -77,8 +79,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     androidTestImplementation(projects.core.ingest)
-    androidTestImplementation(projects.core.testing)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.webkit)
 }

@@ -46,6 +46,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.junit.AfterClass
+import org.junit.BeforeClass
 import org.koin.dsl.module
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -53,7 +55,6 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,18 +72,8 @@ class DesktopAppTest {
     private val directories = DesktopAppDirectories(File(root, "data"), File(root, "cache"))
     private var session: CollectionSession? = null
 
-    /**
-     * Navigation and lifecycles insist on the main thread, which the real window's is the AWT event
-     * thread; a Compose test runs on its own thread, so Main is the test's.
-     */
-    @BeforeTest
-    fun useTestMain() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
     @AfterTest
     fun close() {
-        Dispatchers.resetMain()
         session?.close()
         root.deleteRecursively()
     }
@@ -149,7 +140,8 @@ class DesktopAppTest {
         await("Write a card")
         field("Front").performTextInput("What do mitochondria make?")
         field("Back").performTextInput("ATP")
-        onNodeWithText("Add card").performClick()
+        // Below the formatting toolbar (editing roadmap E6).
+        onNodeWithText("Add card").performScrollTo().performClick()
         await("Card added")
         onNodeWithContentDescription("Close").performClick()
 
@@ -534,7 +526,29 @@ class DesktopAppTest {
         assertTrue("WAV, MP3 and Ogg" in unsupported)
     }
 
-    private companion object {
-        const val TIMEOUT_MS = 10_000L
+    companion object {
+        private const val TIMEOUT_MS = 10_000L
+
+        /**
+         * Navigation and lifecycles insist on the main thread, which the real window's is the AWT event
+         * thread; a Compose test runs on its own thread, so Main is the test's.
+         *
+         * One Main for the whole class, not one per test: a coroutine of the last test's collection can
+         * still be finishing on a background thread when the next test starts. If Main were swapped in
+         * between, that coroutine would ask the old Main whether to dispatch and then dispatch to the new
+         * one, and an [UnconfinedTestDispatcher] throws on a dispatch (the macOS flake of
+         * `studyLoopRatesAndUndoes`). An unconfined Main never dispatches, so it never sees one.
+         */
+        @JvmStatic
+        @BeforeClass
+        fun useTestMain() {
+            Dispatchers.setMain(UnconfinedTestDispatcher())
+        }
+
+        @JvmStatic
+        @AfterClass
+        fun restoreMain() {
+            Dispatchers.resetMain()
+        }
     }
 }

@@ -48,6 +48,15 @@ class PlatformSeamsTest {
                 seen += markdown
                 androidx.compose.material3.Text("rendered by the platform")
             }
+
+            @androidx.compose.runtime.Composable
+            override fun RenderFormula(
+                tex: String,
+                display: Boolean,
+                style: TextStyle,
+                color: androidx.compose.ui.graphics.Color,
+                modifier: androidx.compose.ui.Modifier,
+            ) = Unit
         }
         composeRule.setContent {
             CompositionLocalProvider(LocalMathRenderer provides renderer) {

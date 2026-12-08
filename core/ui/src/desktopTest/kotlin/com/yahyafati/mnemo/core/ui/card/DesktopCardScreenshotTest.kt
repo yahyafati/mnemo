@@ -91,6 +91,20 @@ class DesktopCardScreenshotTest {
             file = "src/desktopTest/screenshots/card_math_cloze_light.png",
         )
 
+    /** `$…$` is math, prices and `\$` are dollars (editing roadmap E4, ADR 0016). */
+    @Test
+    fun dollarMathNextToPrices() =
+        capture(
+            false,
+            CardSides(
+                front = "Solve \$x^2 = 4\$ for \$x > 0\$.",
+                back = "\$x = 2\$, since \$\\sqrt{4} = 2\$.\n\nPrices stay text: a ticket costs \$5 and a book \$10 (\$5-\$10), " +
+                    "and the escaped \\\$x\\\$ is text too.",
+            ),
+            revealed = true,
+            file = "src/desktopTest/screenshots/card_math_dollar_light.png",
+        )
+
     @Test
     fun texTheRendererCannotDrawStaysReadable() = runDesktopComposeUiTest(width = 520, height = 400) {
         setContent {

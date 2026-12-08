@@ -1,13 +1,17 @@
 package com.yahyafati.mnemo.feature.create
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yahyafati.mnemo.core.designsystem.component.MnemoButton
@@ -59,8 +63,12 @@ import com.yahyafati.mnemo.core.designsystem.icon.MnemoIcons
 import com.yahyafati.mnemo.core.designsystem.platform.LocalPlatformCapabilities
 import com.yahyafati.mnemo.core.designsystem.theme.MnemoTheme
 import com.yahyafati.mnemo.core.model.NoteKind
+import com.yahyafati.mnemo.core.ui.adaptive.LocalWindowLayout
+import com.yahyafati.mnemo.core.ui.adaptive.readingWidth
 import com.yahyafati.mnemo.core.ui.card.CardFace
 import com.yahyafati.mnemo.core.ui.deck.DeckEditorDialog
+import com.yahyafati.mnemo.core.ui.editor.CardTextField
+import com.yahyafati.mnemo.core.ui.editor.MarkdownToolbar
 import com.yahyafati.mnemo.core.ui.files.rememberMediaPicker
 import com.yahyafati.mnemo.core.ui.keyboard.Shortcuts
 import com.yahyafati.mnemo.core.ui.keyboard.does
@@ -90,6 +98,9 @@ import com.yahyafati.mnemo.feature.create.resources.feature_create_markdown_hint
 import com.yahyafati.mnemo.feature.create.resources.feature_create_preview
 import com.yahyafati.mnemo.feature.create.resources.feature_create_preview_back
 import com.yahyafati.mnemo.feature.create.resources.feature_create_preview_front
+import com.yahyafati.mnemo.feature.create.resources.feature_create_preview_hide
+import com.yahyafati.mnemo.feature.create.resources.feature_create_preview_show
+import com.yahyafati.mnemo.feature.create.resources.feature_create_preview_side
 import com.yahyafati.mnemo.feature.create.resources.feature_create_problem_back
 import com.yahyafati.mnemo.feature.create.resources.feature_create_problem_cloze
 import com.yahyafati.mnemo.feature.create.resources.feature_create_problem_front
@@ -116,7 +127,14 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The editor and its live preview. Stateless; shared by the Create tab and the full-screen editor. */
+/**
+ * The editor and its live preview. Stateless; shared by the Create tab and the full-screen editor.
+ *
+ * Editing roadmap E6: the card fields are [CardTextField]s and share one [MarkdownToolbar] that acts on the field
+ * edited last. On a computer the toolbar sits above the fields; on a phone or tablet it rides above the keyboard while
+ * a card field has the focus. A wide window shows the preview beside the editor, on the side of the field edited
+ * last; a narrow one pins a collapsible preview of that side under that field.
+ */
 @Composable
 internal fun NoteEditorScreen(
     uiState: NoteEditorUiState,
@@ -143,6 +161,40 @@ internal fun NoteEditorScreen(
     LaunchedEffect(uiState.isLoading, uiState.addEvent) {
         if (keyboard && !uiState.isLoading) runCatching { frontFocus.requestFocus() }
     }
+    val wide = LocalWindowLayout.current.wide
+    // The card field that has the focus now, if any: a phone shows the toolbar above its keyboard only then.
+    var focused by remember { mutableStateOf<EditorField?>(null) }
+    // Folded or not, the pinned preview stays so as it moves from field to field.
+    var previewOpen by rememberSaveable { mutableStateOf(true) }
+    val pickImage = rememberMediaPicker("image/*") { onAction(NoteEditorAction.Attach(it, AttachmentKind.Image)) }
+    val pickAudio = rememberMediaPicker("audio/*") { onAction(NoteEditorAction.Attach(it, AttachmentKind.Audio)) }
+    val toolbar = @Composable { toolbarModifier: Modifier ->
+        MarkdownToolbar(
+            state = uiState.stateOf(uiState.target),
+            onCloze = if (uiState.kind == NoteKind.Cloze) ({ onAction(NoteEditorAction.InsertCloze) }) else null,
+            onImage = if (uiState.attaching) null else ({ pickImage.launch() }),
+            onSound = if (uiState.attaching) null else ({ pickAudio.launch() }),
+            modifier = toolbarModifier,
+        )
+    }
+    val fields = EditorFields(
+        frontFocus = frontFocus,
+        inlineToolbar = if (keyboard) toolbar else null,
+        pinnedPreview = !wide,
+        previewOpen = previewOpen,
+        onTogglePreview = { previewOpen = !previewOpen },
+        onFocus = { field, isFocused ->
+            if (isFocused) {
+                focused = field
+                onAction(NoteEditorAction.FieldFocused(field))
+            } else if (focused == field) {
+                focused = null
+            }
+        },
+        onAttachImage = { pickImage.launch() },
+        onAttachAudio = { pickAudio.launch() },
+    )
+    val toolbarAboveKeyboard = !keyboard && focused != null && focused != EditorField.Hint
     val scroll = rememberScrollState()
     Box(
         modifier
@@ -153,20 +205,57 @@ internal fun NoteEditorScreen(
                 Shortcuts.Cloze does { if (uiState.kind == NoteKind.Cloze) onAction(NoteEditorAction.InsertCloze) },
             ),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(scroll)
-                .padding(horizontal = spacing.screenMargin, vertical = spacing.md),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spacing.lg),
-        ) {
-            EditorCard(uiState, onAction, frontFocus, Modifier.widthIn(max = 680.dp))
-            PreviewSection(uiState, Modifier.widthIn(max = 680.dp))
+        // The toolbar sits under the scrolling part, not over it, so it never covers a field or the Add button.
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (wide) {
+                    Row(
+                        Modifier
+                            .fillMaxHeight()
+                            .readingWidth()
+                            .padding(horizontal = spacing.screenMargin),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                    ) {
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(scroll)
+                                .padding(vertical = spacing.md),
+                        ) {
+                            EditorCard(uiState, onAction, fields)
+                        }
+                        SidePreview(
+                            uiState,
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = spacing.md),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            .padding(horizontal = spacing.screenMargin, vertical = spacing.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        EditorCard(uiState, onAction, fields, Modifier.widthIn(max = 680.dp))
+                    }
+                }
+                ScrollbarFor(scroll)
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            }
+            if (toolbarAboveKeyboard) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    toolbar(Modifier.padding(horizontal = spacing.xs))
+                }
+            }
         }
-        ScrollbarFor(scroll)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (uiState.showDeckDialog) {
@@ -177,11 +266,25 @@ internal fun NoteEditorScreen(
     }
 }
 
+/** What the screen hands the form for its fields. */
+private class EditorFields(
+    val frontFocus: FocusRequester,
+    /** The toolbar above the card fields (a computer), or null when it rides above the keyboard. */
+    val inlineToolbar: (@Composable (Modifier) -> Unit)?,
+    /** Show the preview under the field edited last (a narrow window). */
+    val pinnedPreview: Boolean,
+    val previewOpen: Boolean,
+    val onTogglePreview: () -> Unit,
+    val onFocus: (EditorField, Boolean) -> Unit,
+    val onAttachImage: () -> Unit,
+    val onAttachAudio: () -> Unit,
+)
+
 @Composable
 private fun EditorCard(
     uiState: NoteEditorUiState,
     onAction: (NoteEditorAction) -> Unit,
-    frontFocus: FocusRequester,
+    fields: EditorFields,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -219,20 +322,15 @@ private fun EditorCard(
             if (!uiState.isEditing) KindPicker(uiState.kind) { onAction(NoteEditorAction.SelectKind(it)) }
 
             val kind = uiState.kind
+            fields.inlineToolbar?.invoke(Modifier.fillMaxWidth())
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 EditorField(
-                    value = uiState.front,
-                    onValueChange = { onAction(NoteEditorAction.FrontChanged(it)) },
-                    label = stringResource(
-                        when (kind) {
-                            NoteKind.Cloze -> Res.string.feature_create_text
-                            NoteKind.MultipleChoice -> Res.string.feature_create_question
-                            else -> Res.string.feature_create_front
-                        },
-                    ),
+                    state = uiState.front,
+                    field = EditorField.Front,
+                    fields = fields,
+                    label = stringResource(frontLabel(kind)),
                     textStyle = MnemoTheme.typography.studyPromptCompact,
-                    onFocused = { onAction(NoteEditorAction.FieldFocused(EditorField.Front)) },
-                    focusRequester = frontFocus,
+                    focusRequester = fields.frontFocus,
                 )
                 if (kind == NoteKind.Cloze) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -250,34 +348,37 @@ private fun EditorCard(
                         )
                     }
                 }
+                if (fields.pinnedPreview && uiState.target == EditorField.Front) PinnedPreview(uiState, fields)
             }
-            EditorField(
-                value = uiState.back,
-                onValueChange = { onAction(NoteEditorAction.BackChanged(it)) },
-                label = stringResource(
-                    when (kind) {
-                        NoteKind.Cloze -> Res.string.feature_create_extra
-                        NoteKind.TypeIn -> Res.string.feature_create_typed_answer
-                        NoteKind.MultipleChoice -> Res.string.feature_create_correct_answer
-                        else -> Res.string.feature_create_back
-                    },
-                ),
-                supportingText = stringResource(Res.string.feature_create_markdown_hint).takeIf { kind != NoteKind.MultipleChoice },
-                textStyle = MaterialTheme.typography.bodyLarge,
-                onFocused = { onAction(NoteEditorAction.FieldFocused(EditorField.Back)) },
-            )
-            if (kind == NoteKind.MultipleChoice) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 EditorField(
-                    value = uiState.wrong,
-                    onValueChange = { onAction(NoteEditorAction.WrongChanged(it)) },
-                    label = stringResource(Res.string.feature_create_wrong_answers),
-                    supportingText = stringResource(Res.string.feature_create_wrong_answers_hint),
+                    state = uiState.back,
+                    field = EditorField.Back,
+                    fields = fields,
+                    label = stringResource(backLabel(kind)),
+                    supportingText = stringResource(Res.string.feature_create_markdown_hint).takeIf { kind != NoteKind.MultipleChoice },
                     textStyle = MaterialTheme.typography.bodyLarge,
-                    minLines = 3,
                 )
+                if (fields.pinnedPreview && uiState.target == EditorField.Back) PinnedPreview(uiState, fields)
             }
-            HintEditor(uiState, onAction)
-            AttachRow(uiState, onAction)
+            if (kind == NoteKind.MultipleChoice) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    EditorField(
+                        state = uiState.wrong,
+                        field = EditorField.Wrong,
+                        fields = fields,
+                        label = stringResource(Res.string.feature_create_wrong_answers),
+                        supportingText = stringResource(Res.string.feature_create_wrong_answers_hint),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        minLines = 3,
+                        // One answer per line: Enter starts the next answer, never a list item.
+                        continueLists = false,
+                    )
+                    if (fields.pinnedPreview && uiState.target == EditorField.Wrong) PinnedPreview(uiState, fields)
+                }
+            }
+            HintEditor(uiState, onAction, fields)
+            AttachRow(uiState, fields)
             TagEditor(uiState, onAction)
 
             MnemoButton(
@@ -312,6 +413,19 @@ private fun EditorCard(
             }
         }
     }
+}
+
+private fun frontLabel(kind: NoteKind) = when (kind) {
+    NoteKind.Cloze -> Res.string.feature_create_text
+    NoteKind.MultipleChoice -> Res.string.feature_create_question
+    else -> Res.string.feature_create_front
+}
+
+private fun backLabel(kind: NoteKind) = when (kind) {
+    NoteKind.Cloze -> Res.string.feature_create_extra
+    NoteKind.TypeIn -> Res.string.feature_create_typed_answer
+    NoteKind.MultipleChoice -> Res.string.feature_create_correct_answer
+    else -> Res.string.feature_create_back
 }
 
 @Composable
@@ -349,35 +463,34 @@ private fun KindPicker(kind: NoteKind, onSelect: (NoteKind) -> Unit) {
 
 @Composable
 private fun EditorField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
+    state: TextFieldState,
+    field: EditorField,
+    fields: EditorFields,
     label: String,
     textStyle: TextStyle,
     supportingText: String? = null,
     minLines: Int = 2,
-    onFocused: (() -> Unit)? = null,
+    continueLists: Boolean = true,
     focusRequester: FocusRequester? = null,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        supportingText = supportingText?.let { { Text(it) } },
+    CardTextField(
+        state = state,
+        label = label,
+        supportingText = supportingText,
         textStyle = textStyle,
         minLines = minLines,
-        shape = MaterialTheme.shapes.small,
+        continueLists = continueLists,
         colors = editorFieldColors(),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { if (it.isFocused) onFocused?.invoke() },
+            .onFocusChanged { fields.onFocus(field, it.isFocused) },
     )
 }
 
 /** The optional hint: a button until there is one, then its field. */
 @Composable
-private fun HintEditor(uiState: NoteEditorUiState, onAction: (NoteEditorAction) -> Unit) {
+private fun HintEditor(uiState: NoteEditorUiState, onAction: (NoteEditorAction) -> Unit, fields: EditorFields) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     if (!expanded && uiState.hint.isEmpty()) {
         TextButton(onClick = { expanded = true }) {
@@ -386,34 +499,32 @@ private fun HintEditor(uiState: NoteEditorUiState, onAction: (NoteEditorAction) 
         }
         return
     }
-    OutlinedTextField(
-        value = uiState.hint,
-        onValueChange = { onAction(NoteEditorAction.HintChanged(it)) },
-        label = { Text(stringResource(Res.string.feature_create_hint)) },
-        supportingText = { Text(stringResource(Res.string.feature_create_hint_supporting)) },
-        leadingIcon = { Icon(MnemoIcons.Lightbulb, contentDescription = null) },
-        shape = MaterialTheme.shapes.small,
-        colors = editorFieldColors(),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { if (it.isFocused) onAction(NoteEditorAction.FieldFocused(EditorField.Hint)) },
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(MnemoTheme.spacing.xs)) {
+        OutlinedTextField(
+            value = uiState.hint,
+            onValueChange = { onAction(NoteEditorAction.HintChanged(it)) },
+            label = { Text(stringResource(Res.string.feature_create_hint)) },
+            supportingText = { Text(stringResource(Res.string.feature_create_hint_supporting)) },
+            leadingIcon = { Icon(MnemoIcons.Lightbulb, contentDescription = null) },
+            shape = MaterialTheme.shapes.small,
+            colors = editorFieldColors(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { fields.onFocus(EditorField.Hint, it.isFocused) },
+        )
+        if (fields.pinnedPreview && uiState.target == EditorField.Hint) PinnedPreview(uiState, fields)
+    }
 }
 
 /** Attach an image or a sound to the field focused last. Files are copied into the app. */
 @Composable
-private fun AttachRow(uiState: NoteEditorUiState, onAction: (NoteEditorAction) -> Unit) {
-    val pickImage = rememberMediaPicker("image/*") { onAction(NoteEditorAction.Attach(it, AttachmentKind.Image)) }
-    val pickAudio = rememberMediaPicker("audio/*") { onAction(NoteEditorAction.Attach(it, AttachmentKind.Audio)) }
+private fun AttachRow(uiState: NoteEditorUiState, fields: EditorFields) {
     val target = stringResource(
         when (uiState.target) {
-            EditorField.Front -> when (uiState.kind) {
-                NoteKind.Cloze -> Res.string.feature_create_text
-                NoteKind.MultipleChoice -> Res.string.feature_create_question
-                else -> Res.string.feature_create_front
-            }
+            EditorField.Front -> frontLabel(uiState.kind)
             EditorField.Back -> if (uiState.kind == NoteKind.Cloze) Res.string.feature_create_extra else Res.string.feature_create_back
+            EditorField.Wrong -> Res.string.feature_create_wrong_answers
             EditorField.Hint -> Res.string.feature_create_hint
         },
     )
@@ -424,14 +535,14 @@ private fun AttachRow(uiState: NoteEditorUiState, onAction: (NoteEditorAction) -
     ) {
         MnemoButton(
             text = stringResource(Res.string.feature_create_attach_image),
-            onClick = { pickImage.launch() },
+            onClick = fields.onAttachImage,
             style = MnemoButtonStyle.Secondary,
             leadingIcon = MnemoIcons.Image,
             enabled = !uiState.attaching,
         )
         MnemoButton(
             text = stringResource(Res.string.feature_create_attach_audio),
-            onClick = { pickAudio.launch() },
+            onClick = fields.onAttachAudio,
             style = MnemoButtonStyle.Secondary,
             leadingIcon = MnemoIcons.AudioFile,
             enabled = !uiState.attaching,
@@ -475,11 +586,46 @@ private fun TagEditor(uiState: NoteEditorUiState, onAction: (NoteEditorAction) -
     }
 }
 
+/** The side of the card that the field edited last belongs to: the back for the back field, else the front. */
+private val NoteEditorUiState.showsBack: Boolean get() = target == EditorField.Back
+
+/**
+ * A narrow window's preview (the owner's choice in E0, ADR 0016): under the field being edited, the side that field
+ * belongs to, folded away with a tap on its title.
+ */
 @Composable
-private fun PreviewSection(uiState: NoteEditorUiState, modifier: Modifier = Modifier) {
+private fun PinnedPreview(uiState: NoteEditorUiState, fields: EditorFields) {
+    val colors = MaterialTheme.colorScheme
+    val open = fields.previewOpen
+    val side = stringResource(if (uiState.showsBack) Res.string.feature_create_preview_back else Res.string.feature_create_preview_front)
+    Column(verticalArrangement = Arrangement.spacedBy(MnemoTheme.spacing.xs)) {
+        val toggle = stringResource(if (open) Res.string.feature_create_preview_hide else Res.string.feature_create_preview_show)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = toggle, onClick = fields.onTogglePreview)
+                .padding(vertical = 4.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.feature_create_preview_side, stringResource(Res.string.feature_create_preview), side).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(if (open) MnemoIcons.ExpandLess else MnemoIcons.ExpandMore, contentDescription = null, tint = colors.onSurfaceVariant)
+        }
+        if (open) PreviewCard(uiState, uiState.showsBack)
+    }
+}
+
+/** A wide window's preview, beside the editor: it turns to the side of the field edited last, and can be turned by hand. */
+@Composable
+private fun SidePreview(uiState: NoteEditorUiState, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val spacing = MnemoTheme.spacing
-    var showBack by rememberSaveable { mutableStateOf(false) }
+    var showBack by remember { mutableStateOf(uiState.showsBack) }
+    LaunchedEffect(uiState.target) { showBack = uiState.showsBack }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalDivider(Modifier.weight(1f), color = colors.surfaceContainerHighest)
@@ -501,21 +647,26 @@ private fun PreviewSection(uiState: NoteEditorUiState, modifier: Modifier = Modi
                     )
                 }
         }
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = colors.surfaceContainerLowest,
-            shadowElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            CardFace(
-                sides = uiState.previewSides,
-                revealed = showBack,
-                hint = uiState.hint.takeIf { it.isNotBlank() },
-                modifier = Modifier
-                    .padding(spacing.lg)
-                    .heightIn(min = 96.dp),
-            )
-        }
+        PreviewCard(uiState, showBack)
+    }
+}
+
+@Composable
+private fun PreviewCard(uiState: NoteEditorUiState, showBack: Boolean) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        CardFace(
+            sides = uiState.previewSides,
+            revealed = showBack,
+            hint = uiState.hint.takeIf { it.isNotBlank() },
+            modifier = Modifier
+                .padding(MnemoTheme.spacing.lg)
+                .heightIn(min = 96.dp),
+        )
     }
 }
 
@@ -529,8 +680,8 @@ private fun NoteEditorScreenPreview() {
                 decks = listOf(DeckOption("d", "Neuroscience")),
                 deckId = "d",
                 kind = NoteKind.Cloze,
-                front = TextFieldValue("The {{c1::amygdala}} drives fear conditioning."),
-                back = TextFieldValue("Basolateral complex"),
+                front = TextFieldState("The {{c1::amygdala}} drives fear conditioning."),
+                back = TextFieldState("Basolateral complex"),
                 tags = listOf("limbic-system"),
             ),
             onAction = {},
