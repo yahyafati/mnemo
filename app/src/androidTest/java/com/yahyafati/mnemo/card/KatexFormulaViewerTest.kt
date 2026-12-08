@@ -96,7 +96,8 @@ class KatexFormulaViewerTest {
     fun theViewerSizesItsPageToTheFormulaAndDrawsItFittedAndZoomed() {
         val zoom = ZoomState()
         compose.setContent {
-            MnemoTheme {
+            // Light, whatever the device is set to: ink() looks for dark pixels on a light surface.
+            MnemoTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalMathRenderer provides KatexMathRenderer) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                         Box(Modifier.size(400.dp, 600.dp).testTag(VIEWER)) {
